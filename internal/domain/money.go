@@ -1,6 +1,10 @@
 package domain
 
-import "fmt"
+import (
+	"fmt"
+	"strconv"
+	"strings"
+)
 
 type Money struct {
 	cents int64
@@ -39,6 +43,45 @@ func (m Money) IsPositive() bool {
 
 func (m Money) GreaterOrEqual(other Money) bool {
 	return m.cents >= other.cents
+}
+
+func ParseMoney(value string) (Money, error) {
+	value = strings.TrimSpace(value)
+	value = strings.ReplaceAll(value, " ", "")
+	value = strings.ReplaceAll(value, ",", ".")
+	if value == "" {
+		return Money{}, NewDomainError(ErrorEmptyMoney, "money", "money value is empty")
+	}
+	if strings.HasPrefix(value, "-") {
+		return Money{}, NewDomainError(ErrorNegativeMoney, "money", "money value must not be negative")
+	}
+	parts := strings.Split(value, ".")
+	if len(parts) > 2 {
+		return Money{}, NewDomainError(ErrorInvalidMoneyFormat, "money", "money must contain only one decimal separator")
+	}
+	rubles, err := strconv.ParseInt(parts[0], 10, 64)
+	if err != nil {
+		return Money{}, NewDomainError(ErrorInvalidMoneyFormat, "money", "invalid rubles value")
+	}
+	var cents int64
+	if len(parts) == 2 {
+		fraction := parts[1]
+		if len(fraction) > 2 {
+			return Money{}, NewDomainError(ErrorMoneyTooManyDecimalDigits, "money", "money must have no more than 2 decimal digits")
+		}
+		if fraction == "" {
+			fraction = "0"
+		}
+		if len(fraction) == 1 {
+			fraction += "0"
+		}
+		cents, err = strconv.ParseInt(fraction, 10, 64)
+		if err != nil {
+			return Money{}, NewDomainError(ErrorInvalidMoneyFormat, "money", "invalid cents value")
+		}
+	}
+	total := rubles*100 + cents
+	return Money{cents: total}, nil
 }
 
 func (m Money) String() string {

@@ -1,7 +1,5 @@
 package domain
 
-import "fmt"
-
 type Quarter int
 
 const (
@@ -10,9 +8,7 @@ const (
 	Quarter3 Quarter = 3
 	Quarter4 Quarter = 4
 
-	FirstYear int = 2021
-	LastYear  int = 2100
-
+	FirstYear  int = 2021
 	CountMonth int = 3
 )
 
@@ -27,11 +23,12 @@ type MonthMeta struct {
 }
 
 func (p Period) Validate() error {
-	if p.Year < FirstYear || p.Year > LastYear {
-		return fmt.Errorf("invalid year %d", p.Year)
+	if p.Year < FirstYear {
+		return NewDomainError(ErrorInvalidYear, "period.year", "year must be greater than or equal to 2021")
 	}
+
 	if p.Quarter < Quarter1 || p.Quarter > Quarter4 {
-		return fmt.Errorf("invalid quarter %d", p.Quarter)
+		return NewDomainError(ErrorInvalidQuarter, "period.quarter", "quarter must be between 1 and 4")
 	}
 	return nil
 }
