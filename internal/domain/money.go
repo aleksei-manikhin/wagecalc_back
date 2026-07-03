@@ -30,6 +30,17 @@ func (m Money) MulInt(mul int64) Money {
 	return Money{cents: m.cents * mul}
 }
 
+func (m Money) DivInt(div int64) (Money, error) {
+	if div <= 0 {
+		return Money{}, NewDomainError(
+			ErrorDivisionByZero,
+			"divider",
+			"divider must be greater than 0",
+		)
+	}
+	return Money{cents: ((m.GetCents() + div/2) / div)}, nil
+}
+
 func (m Money) Abs() Money {
 	if m.cents < 0 {
 		return Money{cents: -m.cents}
