@@ -184,44 +184,6 @@
       "year": 2026,
       "quarter": 2
     },
-    "employee_month_results": [
-      {
-        "employee_index": 1,
-        "month_index": 1,
-        "labor_payment": "100000.00",
-        "included_in_headcount": true
-      },
-      {
-        "employee_index": 1,
-        "month_index": 2,
-        "labor_payment": "100000.00",
-        "included_in_headcount": true
-      },
-      {
-        "employee_index": 1,
-        "month_index": 3,
-        "labor_payment": "100000.00",
-        "included_in_headcount": true
-      },
-      {
-        "employee_index": 2,
-        "month_index": 1,
-        "labor_payment": "80000.00",
-        "included_in_headcount": true
-      },
-      {
-        "employee_index": 2,
-        "month_index": 2,
-        "labor_payment": "0.00",
-        "included_in_headcount": false
-      },
-      {
-        "employee_index": 2,
-        "month_index": 3,
-        "labor_payment": "100000.00",
-        "included_in_headcount": true
-      }
-    ],
     "monthly_results": [
       {
         "month_index": 1,
@@ -279,16 +241,16 @@
 пошаговое решение без самостоятельного пересчета:
 
 - `input.employees[].months[]`: исходные строки РСВ `140` и `160`.
-- `result.employee_month_results[]`: результат шага `max(0, total_140 - gph_160)` по каждому сотруднику и месяцу.
-- `result.monthly_results[]`: сумма трудовых выплат за месяц, численность, среднее и флаг участия месяца в квартальной средней.
-- `result.quarter`: сумма месячных средних, количество месяцев с выплатами и итоговое среднее значение.
-- `result.threshold`: только выбранная планка и ее источник; исходные значения планок уже есть в `input.threshold`.
+- `result.monthly_results[]`: месячные агрегаты: `labor_payment_sum = S(m)`, `headcount = K(m)`, `average = A(m)` и флаг участия месяца в квартальной средней.
+- `result.quarter`: квартальные агрегаты: `months_with_payments = Mcnt`, `monthly_average_sum = Σ A(m)` и `average = A`.
+- `result.threshold`: только выбранная планка `used = P` и ее источник; исходные значения планок уже есть в `input.threshold`.
 - `result.comparison`: разница с выбранной планкой, процент разницы и вердикт.
 - `result.recommendation`: готовые числа для рекомендации frontend.
 
 Чтобы не дублировать данные:
 
 - `total_140` и `gph_160` хранятся только в `input`.
+- `L(i,m) = max(0, T(i,m) - G(i,m))` по каждому сотруднику не возвращается отдельным массивом; backend возвращает сразу `S(m) = Σ L(i,m)` в `result.monthly_results[].labor_payment_sum`.
 - `period` хранится только в `input`; в `result` есть только `threshold_period`.
 - исходные планки хранятся только в `input.threshold`; в `result.threshold` есть только примененная планка.
 - итоговая средняя хранится в `result.quarter.average`; в `comparison` она не повторяется.
@@ -357,4 +319,3 @@
 Удаляет сохраненный расчет.
 
 Ответ `204 No Content`.
-
