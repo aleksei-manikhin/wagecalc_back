@@ -1,0 +1,34 @@
+package httpapi
+
+import (
+	"encoding/json"
+	"net/http"
+)
+
+func writeJSON(w http.ResponseWriter, status int, payload any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	if payload == nil {
+		return
+	}
+	_ = json.NewEncoder(w).Encode(payload)
+}
+
+func writeNoContent(w http.ResponseWriter) {
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func decodeJSON(r *http.Request, dst any) *apiError {
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+
+	if err := decoder.Decode(dst); err != nil {
+		return newAPIError(http.StatusBadRequest, codeInvalidRequest, "invalid JSON request body", "", err)
+	}
+
+	if decoder.More() {
+		return newAPIError(http.StatusBadRequest, codeInvalidRequest, "request body must contain a single JSON document", "", nil)
+	}
+
+	return nil
+}
