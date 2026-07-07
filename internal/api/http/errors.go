@@ -66,6 +66,10 @@ func writeError(w http.ResponseWriter, err error) {
 	})
 }
 
+func writeInternalError(w http.ResponseWriter) {
+	writeError(w, newAPIError(http.StatusInternalServerError, codeInternalError, "internal server error", "", nil))
+}
+
 func mapError(err error) *apiError {
 	if err == nil {
 		return newAPIError(http.StatusInternalServerError, codeInternalError, "internal server error", "", nil)

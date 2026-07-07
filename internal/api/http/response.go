@@ -18,6 +18,20 @@ func writeNoContent(w http.ResponseWriter) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func requireMethod(w http.ResponseWriter, r *http.Request, method string) bool {
+	if r.Method == method {
+		return true
+	}
+
+	writeMethodNotAllowed(w, method)
+	return false
+}
+
+func writeMethodNotAllowed(w http.ResponseWriter, allow string) {
+	w.Header().Set("Allow", allow)
+	writeError(w, newAPIError(http.StatusMethodNotAllowed, codeMethodNotAllowed, "method not allowed", "", nil))
+}
+
 func decodeJSON(r *http.Request, dst any) *apiError {
 	decoder := json.NewDecoder(r.Body)
 	decoder.DisallowUnknownFields()
