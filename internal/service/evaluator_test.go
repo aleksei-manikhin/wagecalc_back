@@ -14,30 +14,15 @@ func TestCalculationEvaluator_Evaluate_FNSTestVector(t *testing.T) {
 			return fixedTime
 		},
 	}
-	valueRF := domain.NewMoney(6132867)
+	payments := repeatedPayments(11, [3]int64{6473300, 6489500, 6507800})
+	payments = append(payments, [3]int64{0, 6489500, 6507800})
 	input := domain.CalculationInput{
-		OrgRef:        nil,
 		Period:        domain.Period{Year: 2026, Quarter: domain.Quarter3},
 		ProcedureType: domain.ProcedureTypeObtain,
 		Threshold: domain.Threshold{
-			ValueRF:     &valueRF,
-			ValueRegion: nil,
-			RegionCode:  nil,
+			ValueRF: moneyPtr(6132867),
 		},
-		Employees: employeesFromMonthlyPayments([][3]int64{
-			{6473300, 6489500, 6507800},
-			{6473300, 6489500, 6507800},
-			{6473300, 6489500, 6507800},
-			{6473300, 6489500, 6507800},
-			{6473300, 6489500, 6507800},
-			{6473300, 6489500, 6507800},
-			{6473300, 6489500, 6507800},
-			{6473300, 6489500, 6507800},
-			{6473300, 6489500, 6507800},
-			{6473300, 6489500, 6507800},
-			{6473300, 6489500, 6507800},
-			{0, 6489500, 6507800},
-		}),
+		Employees: employeesFromMonthlyPayments(payments),
 	}
 	result, err := evaluator.Evaluate(input)
 	if err != nil {
@@ -55,51 +40,205 @@ func TestCalculationEvaluator_Evaluate_FNSTestVector(t *testing.T) {
 	assertMonthlyResult(t, result.MonthlyResults[0], 1, 71206300, 11, 6473300, true)
 	assertMonthlyResult(t, result.MonthlyResults[1], 2, 77874000, 12, 6489500, true)
 	assertMonthlyResult(t, result.MonthlyResults[2], 3, 78093600, 12, 6507800, true)
-	assertMoney(t, result.Quarter.MonthlyAverageSum, 19470600, "Quarter.MonthlyAverageSum")
-	assertMoney(t, result.Quarter.Average, 6490200, "Quarter.Average")
-
 	if result.Quarter.MonthsWithPayments != 3 {
 		t.Fatalf("Quarter.MonthsWithPayments = %d, want 3", result.Quarter.MonthsWithPayments)
 	}
-
+	assertMoney(t, result.Quarter.MonthlyAverageSum, 19470600, "Quarter.MonthlyAverageSum")
+	assertMoney(t, result.Quarter.Average, 6490200, "Quarter.Average")
 	if result.Threshold.Source != domain.ThresholdSourceRF {
 		t.Fatalf("Threshold.Source = %s, want %s", result.Threshold.Source, domain.ThresholdSourceRF)
 	}
-
-	if result.Threshold.Value == nil {
-		t.Fatal("Threshold.Value = nil, want 61328.67")
-	}
-
-	assertMoney(t, *result.Threshold.Value, 6132867, "Threshold.Value")
+	assertMoneyPtr(t, result.Threshold.Value, 6132867, "Threshold.Value")
 
 	if result.Comparison.Verdict != domain.VerdictPass {
 		t.Fatalf("Comparison.Verdict = %s, want %s", result.Comparison.Verdict, domain.VerdictPass)
 	}
-
-	if result.Comparison.Delta == nil {
-		t.Fatal("Comparison.Delta = nil, want 3573.33")
-	}
-
-	assertMoney(t, *result.Comparison.Delta, 357333, "Comparison.Delta")
-
+	assertMoneyPtr(t, result.Comparison.Delta, 357333, "Comparison.Delta")
 	if result.Recommendation.Type != domain.RecommendationCanDecrease {
 		t.Fatalf("Recommendation.Type = %s, want %s", result.Recommendation.Type, domain.RecommendationCanDecrease)
 	}
-
+	assertMoney(t, result.Recommendation.SalaryChangePerEmployeePerMonth, 357333, "Recommendation.SalaryChangePerEmployeePerMonth")
+	assertMoney(t, result.Recommendation.EstimatedQuarterFundChange, 12506655, "Recommendation.EstimatedQuarterFundChange")
 	if len(result.Warnings) != 0 {
 		t.Fatalf("len(Warnings) = %d, want 0", len(result.Warnings))
 	}
-
 	if !result.CheckedAt.Equal(fixedTime) {
 		t.Fatalf("CheckedAt = %s, want %s", result.CheckedAt, fixedTime)
 	}
-	assertMoney(t, result.Recommendation.SalaryChangePerEmployeePerMonth, 357333, "Recommendation.SalaryChangePerEmployeePerMonth")
-	assertMoney(t, result.Recommendation.EstimatedQuarterFundChange, 12506655, "Recommendation.EstimatedQuarterFundChange")
+}
+
+func TestCalculationEvaluator_Evaluate_EmptyMonth(t *testing.T) {
+	evaluator := NewCalculationEvaluator()
+	input := domain.CalculationInput{
+		Period:        domain.Period{Year: 2026, Quarter: domain.Quarter3},
+		ProcedureType: domain.ProcedureTypeObtain,
+		Employees:     employeesFromMonthlyPayments(repeatedPayments(10, [3]int64{6000000, 0, 6600000})),
+	}
+	result, err := evaluator.Evaluate(input)
+	if err != nil {
+		t.Fatalf("Evaluate() error = %v", err)
+	}
+	assertMonthlyResult(t, result.MonthlyResults[0], 1, 60000000, 10, 6000000, true)
+	assertMonthlyResult(t, result.MonthlyResults[1], 2, 0, 0, 0, false)
+	assertMonthlyResult(t, result.MonthlyResults[2], 3, 66000000, 10, 6600000, true)
+	if result.Quarter.MonthsWithPayments != 2 {
+		t.Fatalf("Quarter.MonthsWithPayments = %d, want 2", result.Quarter.MonthsWithPayments)
+	}
+	assertMoney(t, result.Quarter.MonthlyAverageSum, 12600000, "Quarter.MonthlyAverageSum")
+	assertMoney(t, result.Quarter.Average, 6300000, "Quarter.Average")
+}
+
+func TestCalculationEvaluator_Evaluate_AllZeroFailsWithPositiveThreshold(t *testing.T) {
+	evaluator := NewCalculationEvaluator()
+	input := domain.CalculationInput{
+		Period:        domain.Period{Year: 2026, Quarter: domain.Quarter3},
+		ProcedureType: domain.ProcedureTypeObtain,
+		Threshold: domain.Threshold{
+			ValueRF: moneyPtr(1000000),
+		},
+		Employees: employeesFromMonthlyPayments([][3]int64{
+			{0, 0, 0},
+		}),
+	}
+	result, err := evaluator.Evaluate(input)
+	if err != nil {
+		t.Fatalf("Evaluate() error = %v", err)
+	}
+	assertMoney(t, result.Quarter.Average, 0, "Quarter.Average")
+	if result.Comparison.Verdict != domain.VerdictFail {
+		t.Fatalf("Comparison.Verdict = %s, want %s", result.Comparison.Verdict, domain.VerdictFail)
+	}
+	if result.Recommendation.Type != domain.RecommendationNeedIncrease {
+		t.Fatalf("Recommendation.Type = %s, want %s", result.Recommendation.Type, domain.RecommendationNeedIncrease)
+	}
+}
+
+func TestCalculationEvaluator_Evaluate_GPHExcludedFromHeadcount(t *testing.T) {
+	evaluator := NewCalculationEvaluator()
+	input := domain.CalculationInput{
+		Period:        domain.Period{Year: 2026, Quarter: domain.Quarter3},
+		ProcedureType: domain.ProcedureTypeObtain,
+		Employees: []domain.EmployeePayroll{
+			employeeWithPayroll(1, [3]domain.MonthPayroll{
+				{Total140: domain.NewMoney(10000000), GPH160: domain.NewMoney(10000000)},
+				{Total140: domain.NewMoney(0), GPH160: domain.NewMoney(0)},
+				{Total140: domain.NewMoney(0), GPH160: domain.NewMoney(0)},
+			}),
+		},
+	}
+	result, err := evaluator.Evaluate(input)
+	if err != nil {
+		t.Fatalf("Evaluate() error = %v", err)
+	}
+	assertMonthlyResult(t, result.MonthlyResults[0], 1, 0, 0, 0, false)
+	if len(result.Warnings) != 0 {
+		t.Fatalf("len(Warnings) = %d, want 0", len(result.Warnings))
+	}
+}
+
+func TestCalculationEvaluator_Evaluate_UsesLowerRegionThreshold(t *testing.T) {
+	evaluator := NewCalculationEvaluator()
+	input := domain.CalculationInput{
+		Period:        domain.Period{Year: 2026, Quarter: domain.Quarter3},
+		ProcedureType: domain.ProcedureTypeObtain,
+		Threshold: domain.Threshold{
+			ValueRF:     moneyPtr(7000000),
+			ValueRegion: moneyPtr(6100000),
+		},
+		Employees: employeesFromMonthlyPayments([][3]int64{
+			{6500000, 6500000, 6500000},
+		}),
+	}
+	result, err := evaluator.Evaluate(input)
+	if err != nil {
+		t.Fatalf("Evaluate() error = %v", err)
+	}
+	if result.Threshold.Source != domain.ThresholdSourceRegion {
+		t.Fatalf("Threshold.Source = %s, want %s", result.Threshold.Source, domain.ThresholdSourceRegion)
+	}
+	if result.Comparison.Verdict != domain.VerdictPass {
+		t.Fatalf("Comparison.Verdict = %s, want %s", result.Comparison.Verdict, domain.VerdictPass)
+	}
+}
+
+func TestCalculationEvaluator_Evaluate_EqualThresholdPasses(t *testing.T) {
+	evaluator := NewCalculationEvaluator()
+	input := domain.CalculationInput{
+		Period:        domain.Period{Year: 2026, Quarter: domain.Quarter3},
+		ProcedureType: domain.ProcedureTypeObtain,
+		Threshold: domain.Threshold{
+			ValueRF: moneyPtr(6500000),
+		},
+		Employees: employeesFromMonthlyPayments([][3]int64{
+			{6500000, 6500000, 6500000},
+		}),
+	}
+	result, err := evaluator.Evaluate(input)
+	if err != nil {
+		t.Fatalf("Evaluate() error = %v", err)
+	}
+	if result.Comparison.Verdict != domain.VerdictPass {
+		t.Fatalf("Comparison.Verdict = %s, want %s", result.Comparison.Verdict, domain.VerdictPass)
+	}
+	assertMoneyPtr(t, result.Comparison.Delta, 0, "Comparison.Delta")
+}
+
+func TestCalculationEvaluator_Evaluate_RecommendationForDeficit(t *testing.T) {
+	evaluator := NewCalculationEvaluator()
+	input := domain.CalculationInput{
+		Period:        domain.Period{Year: 2026, Quarter: domain.Quarter3},
+		ProcedureType: domain.ProcedureTypeObtain,
+		Threshold: domain.Threshold{
+			ValueRF: moneyPtr(6132867),
+		},
+		Employees: employeesFromMonthlyPayments([][3]int64{
+			{6000000, 6000000, 6000000},
+		}),
+	}
+	result, err := evaluator.Evaluate(input)
+	if err != nil {
+		t.Fatalf("Evaluate() error = %v", err)
+	}
+	if result.Comparison.Verdict != domain.VerdictFail {
+		t.Fatalf("Comparison.Verdict = %s, want %s", result.Comparison.Verdict, domain.VerdictFail)
+	}
+	assertMoneyPtr(t, result.Comparison.Delta, -132867, "Comparison.Delta")
+	if result.Recommendation.Type != domain.RecommendationNeedIncrease {
+		t.Fatalf("Recommendation.Type = %s, want %s", result.Recommendation.Type, domain.RecommendationNeedIncrease)
+	}
+	assertMoney(t, result.Recommendation.SalaryChangePerEmployeePerMonth, 132867, "Recommendation.SalaryChangePerEmployeePerMonth")
+	assertMoney(t, result.Recommendation.EstimatedQuarterFundChange, 398601, "Recommendation.EstimatedQuarterFundChange")
+}
+
+func TestCalculationEvaluator_Evaluate_GPHGreaterThanTotalAddsWarning(t *testing.T) {
+	evaluator := NewCalculationEvaluator()
+	input := domain.CalculationInput{
+		Period:        domain.Period{Year: 2026, Quarter: domain.Quarter3},
+		ProcedureType: domain.ProcedureTypeObtain,
+		Employees: []domain.EmployeePayroll{
+			employeeWithPayroll(1, [3]domain.MonthPayroll{
+				{Total140: domain.NewMoney(10000), GPH160: domain.NewMoney(20000)},
+				{Total140: domain.NewMoney(0), GPH160: domain.NewMoney(0)},
+				{Total140: domain.NewMoney(0), GPH160: domain.NewMoney(0)},
+			}),
+		},
+	}
+	result, err := evaluator.Evaluate(input)
+	if err != nil {
+		t.Fatalf("Evaluate() error = %v", err)
+	}
+	assertMonthlyResult(t, result.MonthlyResults[0], 1, 0, 0, 0, false)
+	if len(result.Warnings) != 1 {
+		t.Fatalf("len(Warnings) = %d, want 1", len(result.Warnings))
+	}
+	warning := result.Warnings[0]
+	if warning.Code != domain.WarningGPHGreaterThanTotal {
+		t.Fatalf("Warning.Code = %s, want %s", warning.Code, domain.WarningGPHGreaterThanTotal)
+	}
 }
 
 func employeesFromMonthlyPayments(payments [][3]int64) []domain.EmployeePayroll {
 	employees := make([]domain.EmployeePayroll, 0, len(payments))
-
 	for i, payment := range payments {
 		employees = append(employees, domain.EmployeePayroll{
 			EmployeeIndex: i + 1,
@@ -112,6 +251,14 @@ func employeesFromMonthlyPayments(payments [][3]int64) []domain.EmployeePayroll 
 	}
 
 	return employees
+}
+
+func repeatedPayments(count int, payment [3]int64) [][3]int64 {
+	payments := make([][3]int64, count)
+	for i := range payments {
+		payments[i] = payment
+	}
+	return payments
 }
 
 func assertMonthlyResult(t *testing.T, got domain.MonthlyResult, wantMonthIndex int, wantLaborPaymentSum int64, wantHeadcount int, wantAverage int64, wantIncluded bool) {
@@ -133,5 +280,27 @@ func assertMoney(t *testing.T, got domain.Money, wantCents int64, field string) 
 	t.Helper()
 	if got.GetCents() != wantCents {
 		t.Fatalf("%s = %s, want %s", field, got.String(), domain.NewMoney(wantCents).String())
+	}
+}
+
+func assertMoneyPtr(t *testing.T, got *domain.Money, wantCents int64, field string) {
+	t.Helper()
+
+	if got == nil {
+		t.Fatalf("%s = nil, want %s", field, domain.NewMoney(wantCents).String())
+	}
+
+	assertMoney(t, *got, wantCents, field)
+}
+
+func moneyPtr(cents int64) *domain.Money {
+	money := domain.NewMoney(cents)
+	return &money
+}
+
+func employeeWithPayroll(employeeIndex int, months [3]domain.MonthPayroll) domain.EmployeePayroll {
+	return domain.EmployeePayroll{
+		EmployeeIndex: employeeIndex,
+		Months:        months,
 	}
 }
