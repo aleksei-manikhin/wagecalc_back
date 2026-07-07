@@ -6,10 +6,11 @@ import (
 	"strings"
 
 	"lab.qoollo.com/practice/2026/wagecalc/wagecalc-backend/internal/domain"
+	"lab.qoollo.com/practice/2026/wagecalc/wagecalc-backend/internal/repository"
 )
 
 type CalculationReadService interface {
-	ListCalculations(ctx context.Context) ([]domain.CalculationSummary, error)
+	ListCalculations(ctx context.Context, filter repository.CalculationListFilter) ([]domain.CalculationSummary, error)
 	GetCalculation(ctx context.Context, id string) (domain.Calculation, error)
 	DeleteCalculation(ctx context.Context, id string) error
 }
@@ -34,7 +35,7 @@ func (h *CalculationReadHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	summaries, err := h.service.ListCalculations(r.Context())
+	summaries, err := h.service.ListCalculations(r.Context(), repository.CalculationListFilter{})
 	if err != nil {
 		writeError(w, err)
 		return

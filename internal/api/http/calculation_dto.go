@@ -172,7 +172,6 @@ func thresholdFromDTO(dto ThresholdDTO) (domain.Threshold, error) {
 func employeePayrollFromDTO(dto EmployeePayrollDTO, employeePosition int) (domain.EmployeePayroll, error) {
 	if len(dto.Months) != domain.CountMonth {
 		return domain.EmployeePayroll{}, newValidationError(
-			domain.ErrorInvalidMonthCount,
 			fieldPath("employees", employeePosition, "months"),
 			"employee must contain exactly 3 months",
 		)
@@ -183,7 +182,6 @@ func employeePayrollFromDTO(dto EmployeePayrollDTO, employeePosition int) (domai
 	for monthPosition, month := range dto.Months {
 		if month.MonthIndex < 1 || month.MonthIndex > domain.CountMonth {
 			return domain.EmployeePayroll{}, newValidationError(
-				domain.ErrorInvalidMonthCount,
 				fieldPath("employees", employeePosition, "months", monthPosition, "month_index"),
 				"month_index must be between 1 and 3",
 			)
@@ -192,7 +190,6 @@ func employeePayrollFromDTO(dto EmployeePayrollDTO, employeePosition int) (domai
 		monthArrayIndex := month.MonthIndex - 1
 		if seen[monthArrayIndex] {
 			return domain.EmployeePayroll{}, newValidationError(
-				domain.ErrorInvalidMonthCount,
 				fieldPath("employees", employeePosition, "months", monthPosition, "month_index"),
 				"month_index must be unique for employee",
 			)

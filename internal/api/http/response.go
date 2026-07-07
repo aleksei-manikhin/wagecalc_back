@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 )
 
@@ -40,7 +41,8 @@ func decodeJSON(r *http.Request, dst any) *apiError {
 		return newAPIError(http.StatusBadRequest, codeInvalidRequest, "invalid JSON request body", "", err)
 	}
 
-	if decoder.More() {
+	var extra any
+	if err := decoder.Decode(&extra); err != io.EOF {
 		return newAPIError(http.StatusBadRequest, codeInvalidRequest, "request body must contain a single JSON document", "", nil)
 	}
 

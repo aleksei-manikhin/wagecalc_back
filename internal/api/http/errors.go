@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"lab.qoollo.com/practice/2026/wagecalc/wagecalc-backend/internal/domain"
+	"lab.qoollo.com/practice/2026/wagecalc/wagecalc-backend/internal/repository"
 )
 
 const (
@@ -51,8 +52,8 @@ func newAPIError(status int, code, message, field string, err error) *apiError {
 	}
 }
 
-func newValidationError(code domain.ErrorCode, field string, message string) *apiError {
-	return newAPIError(http.StatusUnprocessableEntity, string(code), message, field, nil)
+func newValidationError(field string, message string) *apiError {
+	return newAPIError(http.StatusUnprocessableEntity, codeValidationError, message, field, nil)
 }
 
 func writeError(w http.ResponseWriter, err error) {
@@ -82,7 +83,11 @@ func mapError(err error) *apiError {
 
 	var domainErr domain.DomainError
 	if errors.As(err, &domainErr) {
-		return newAPIError(http.StatusUnprocessableEntity, string(domainErr.Code), domainErr.Message, domainErr.Field, err)
+		return newAPIError(http.StatusUnprocessableEntity, codeValidationError, domainErr.Message, domainErr.Field, err)
+	}
+
+	if errors.Is(err, repository.ErrCalculationNotFound) {
+		return newAPIError(http.StatusNotFound, codeNotFound, "calculation not found", "", err)
 	}
 
 	return newAPIError(http.StatusInternalServerError, codeInternalError, "internal server error", "", err)
