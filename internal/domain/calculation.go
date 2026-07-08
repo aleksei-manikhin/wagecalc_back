@@ -22,7 +22,8 @@ type EmployeePayroll struct {
 }
 
 type CalculationInput struct {
-	OrgRef        *string
+	OrgName       string
+	Title         string
 	Period        Period
 	ProcedureType ProcedureType
 	Threshold     Threshold
@@ -40,7 +41,8 @@ type Calculation struct {
 
 type CalculationSummary struct {
 	ID             string
-	OrgRef         *string
+	OrgName        string
+	Title          string
 	Period         Period
 	ProcedureType  ProcedureType
 	CheckedAt      time.Time

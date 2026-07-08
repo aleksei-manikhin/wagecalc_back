@@ -32,7 +32,8 @@ type EmployeePayrollDTO struct {
 }
 
 type CalculationInputDTO struct {
-	OrgRef        *string              `json:"org_ref,omitempty"`
+	OrgName       string               `json:"org_name"`
+	Title         string               `json:"title"`
 	Period        PeriodDTO            `json:"period"`
 	ProcedureType string               `json:"procedure_type"`
 	Threshold     ThresholdDTO         `json:"threshold"`
@@ -99,7 +100,8 @@ type CalculationDetailsDTO struct {
 
 type CalculationSummaryDTO struct {
 	ID             string    `json:"id"`
-	OrgRef         *string   `json:"org_ref,omitempty"`
+	OrgName        string    `json:"org_name"`
+	Title          string    `json:"title"`
 	Period         PeriodDTO `json:"period"`
 	ProcedureType  string    `json:"procedure_type"`
 	CheckedAt      string    `json:"checked_at"`
@@ -114,6 +116,16 @@ type CalculationListDTO struct {
 }
 
 func calculationInputFromDTO(dto CalculationInputDTO) (domain.CalculationInput, error) {
+	orgName := strings.TrimSpace(dto.OrgName)
+	if orgName == "" {
+		return domain.CalculationInput{}, newValidationError("org_name", "org_name is required")
+	}
+
+	title := strings.TrimSpace(dto.Title)
+	if title == "" {
+		return domain.CalculationInput{}, newValidationError("title", "title is required")
+	}
+
 	threshold, err := thresholdFromDTO(dto.Threshold)
 	if err != nil {
 		return domain.CalculationInput{}, err
@@ -129,7 +141,8 @@ func calculationInputFromDTO(dto CalculationInputDTO) (domain.CalculationInput, 
 	}
 
 	return domain.CalculationInput{
-		OrgRef:        dto.OrgRef,
+		OrgName:       orgName,
+		Title:         title,
 		Period:        periodFromDTO(dto.Period),
 		ProcedureType: domain.ProcedureType(dto.ProcedureType),
 		Threshold:     threshold,
@@ -269,7 +282,8 @@ func calculationInputToDTO(input domain.CalculationInput) CalculationInputDTO {
 	}
 
 	return CalculationInputDTO{
-		OrgRef:        input.OrgRef,
+		OrgName:       input.OrgName,
+		Title:         input.Title,
 		Period:        periodToDTO(input.Period),
 		ProcedureType: string(input.ProcedureType),
 		Threshold:     thresholdToDTO(input.Threshold),
@@ -378,7 +392,8 @@ func warningToDTO(warning domain.CalculationWarning) WarningDTO {
 func calculationSummaryToDTO(summary domain.CalculationSummary) CalculationSummaryDTO {
 	return CalculationSummaryDTO{
 		ID:             summary.ID,
-		OrgRef:         summary.OrgRef,
+		OrgName:        summary.OrgName,
+		Title:          summary.Title,
 		Period:         periodToDTO(summary.Period),
 		ProcedureType:  string(summary.ProcedureType),
 		CheckedAt:      timeToString(summary.CheckedAt),
