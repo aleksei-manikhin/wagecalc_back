@@ -51,30 +51,6 @@ func (s *CalculationService) CreateCalculation(ctx context.Context, input domain
 	return calculation, nil
 }
 
-func (s *CalculationService) UpdateCalculation(ctx context.Context, id string, input domain.CalculationInput) (domain.Calculation, error) {
-	existingCalculation, err := s.repo.GetByID(ctx, id)
-	if err != nil {
-		return domain.Calculation{}, err
-	}
-	now := s.now()
-	result, err := s.evaluateAt(input, now)
-	if err != nil {
-		return domain.Calculation{}, err
-	}
-	calculation := domain.Calculation{
-		ID:            id,
-		Input:         input,
-		Result:        result,
-		EngineVersion: domain.EngineVersion,
-		CreatedAt:     existingCalculation.CreatedAt,
-		UpdatedAt:     now,
-	}
-	if err := s.repo.Update(ctx, calculation); err != nil {
-		return domain.Calculation{}, err
-	}
-	return calculation, nil
-}
-
 func (s *CalculationService) evaluateAt(input domain.CalculationInput, checkedAt time.Time) (domain.CalculationResult, error) {
 	evaluator := &CalculationEvaluator{
 		now: func() time.Time {
