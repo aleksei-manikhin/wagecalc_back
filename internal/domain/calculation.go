@@ -43,6 +43,7 @@ type CalculationSummary struct {
 	OrgRef         *string
 	Period         Period
 	ProcedureType  ProcedureType
+	CheckedAt      time.Time
 	QuarterAverage Money
 	Verdict        Verdict
 	CreatedAt      time.Time

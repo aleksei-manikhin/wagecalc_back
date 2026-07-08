@@ -10,6 +10,14 @@ const (
 	VerdictNoThreshold Verdict = "NO_THRESHOLD"
 )
 
+type RecommendationType string
+
+const (
+	RecommendationCanDecrease  RecommendationType = "CAN_DECREASE"
+	RecommendationNeedIncrease RecommendationType = "NEED_INCREASE"
+	RecommendationNoThreshold  RecommendationType = "NO_THRESHOLD"
+)
+
 type WarningCode string
 
 const (
@@ -24,9 +32,8 @@ type CalculationWarning struct {
 }
 
 type MonthlyResult struct {
-	Index                    int
-	MonthNumber              int
-	Sum                      Money
+	MonthIndex               int
+	LaborPaymentSum          Money
 	Headcount                int
 	Average                  Money
 	IncludedInQuarterAverage bool
@@ -34,30 +41,29 @@ type MonthlyResult struct {
 
 type QuarterResult struct {
 	MonthsWithPayments int
+	MonthlyAverageSum  Money
 	Average            Money
 }
 
 type ComparisonResult struct {
-	CompanyAverage Money
-	Threshold      *Money
-	Delta          *Money
-	DeltaPercent   *string
-	Verdict        Verdict
+	Delta        *Money
+	DeltaPercent *string
+	Verdict      Verdict
 }
 
-type PlanningResult struct {
-	RaisePerEmployeePerMonth Money
-	EstimatedExtraFund       Money
+type RecommendationResult struct {
+	Type                            RecommendationType
+	SalaryChangePerEmployeePerMonth Money
+	EstimatedQuarterFundChange      Money
 }
 
 type CalculationResult struct {
-	Period          Period
 	ThresholdPeriod Period
-	Months          []MonthlyResult
+	MonthlyResults  []MonthlyResult
 	Quarter         QuarterResult
 	Threshold       ResolvedThreshold
 	Comparison      ComparisonResult
-	Planning        PlanningResult
+	Recommendation  RecommendationResult
 	Warnings        []CalculationWarning
-	ComputedAt      time.Time
+	CheckedAt       time.Time
 }
