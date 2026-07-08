@@ -4,13 +4,6 @@ import "time"
 
 const EngineVersion = "salary-criterion-v1"
 
-type ProcedureType string
-
-const (
-	ProcedureTypeObtain  ProcedureType = "OBTAIN"
-	ProcedureTypeConfirm ProcedureType = "CONFIRM"
-)
-
 type MonthPayroll struct {
 	Total140 Money
 	GPH160   Money
@@ -22,12 +15,11 @@ type EmployeePayroll struct {
 }
 
 type CalculationInput struct {
-	OrgName       string
-	Title         string
-	Period        Period
-	ProcedureType ProcedureType
-	Threshold     Threshold
-	Employees     []EmployeePayroll
+	OrgName   string
+	Title     string
+	Period    Period
+	Threshold Threshold
+	Employees []EmployeePayroll
 }
 
 type Calculation struct {
@@ -36,7 +28,6 @@ type Calculation struct {
 	Result        CalculationResult
 	EngineVersion string
 	CreatedAt     time.Time
-	UpdatedAt     time.Time
 }
 
 type CalculationSummary struct {
@@ -44,10 +35,8 @@ type CalculationSummary struct {
 	OrgName        string
 	Title          string
 	Period         Period
-	ProcedureType  ProcedureType
 	CheckedAt      time.Time
 	QuarterAverage Money
 	Verdict        Verdict
 	CreatedAt      time.Time
-	UpdatedAt      time.Time
 }

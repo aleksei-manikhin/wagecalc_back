@@ -30,9 +30,6 @@ func validateCalculationInput(input domain.CalculationInput) error {
 	if err := input.Period.Validate(); err != nil {
 		return err
 	}
-	if input.ProcedureType != domain.ProcedureTypeObtain && input.ProcedureType != domain.ProcedureTypeConfirm {
-		return domain.NewDomainError(domain.ErrorInvalidProcedureType, "procedure_type", "procedure type must be OBTAIN or CONFIRM")
-	}
 	for _, employee := range input.Employees {
 		if employee.EmployeeIndex <= 0 {
 			return domain.NewDomainError(domain.ErrorInvalidEmployeeIndex, "employees.employee_index", "employee index must be greater than 0")

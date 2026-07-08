@@ -19,10 +19,8 @@ func (g fakeIDGenerator) NewID() string {
 
 type fakeCalculationRepository struct {
 	created domain.Calculation
-	updated domain.Calculation
 
 	createCalled bool
-	updateCalled bool
 	listCalled   bool
 	deleteCalled bool
 
@@ -67,12 +65,6 @@ func (r *fakeCalculationRepository) Delete(ctx context.Context, id string) error
 	return r.deleteErr
 }
 
-func (r *fakeCalculationRepository) Update(ctx context.Context, calculation domain.Calculation) error {
-	r.updateCalled = true
-	r.updated = calculation
-	return nil
-}
-
 func TestCalculationService_CreateCalculation(t *testing.T) {
 	fixedTime := time.Date(2026, 7, 6, 12, 0, 0, 0, time.UTC)
 	repo := &fakeCalculationRepository{}
@@ -81,8 +73,7 @@ func TestCalculationService_CreateCalculation(t *testing.T) {
 		return fixedTime
 	}
 	input := domain.CalculationInput{
-		Period:        domain.Period{Year: 2026, Quarter: domain.Quarter3},
-		ProcedureType: domain.ProcedureTypeObtain,
+		Period: domain.Period{Year: 2026, Quarter: domain.Quarter3},
 		Threshold: domain.Threshold{
 			ValueRF: moneyPtr(6500000),
 		},
@@ -102,9 +93,6 @@ func TestCalculationService_CreateCalculation(t *testing.T) {
 	}
 	if !calculation.CreatedAt.Equal(fixedTime) {
 		t.Fatalf("CreatedAt = %s, want %s", calculation.CreatedAt, fixedTime)
-	}
-	if !calculation.UpdatedAt.Equal(fixedTime) {
-		t.Fatalf("UpdatedAt = %s, want %s", calculation.UpdatedAt, fixedTime)
 	}
 	if !calculation.Result.CheckedAt.Equal(fixedTime) {
 		t.Fatalf("Result.CheckedAt = %s, want %s", calculation.Result.CheckedAt, fixedTime)
@@ -154,7 +142,6 @@ func TestCalculationService_ListCalculations(t *testing.T) {
 		{
 			ID:             "calculation-id",
 			Period:         domain.Period{Year: 2026, Quarter: domain.Quarter3},
-			ProcedureType:  domain.ProcedureTypeObtain,
 			QuarterAverage: domain.NewMoney(6500000),
 			Verdict:        domain.VerdictPass,
 		},

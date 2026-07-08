@@ -32,12 +32,11 @@ type EmployeePayrollDTO struct {
 }
 
 type CalculationInputDTO struct {
-	OrgName       string               `json:"org_name"`
-	Title         string               `json:"title"`
-	Period        PeriodDTO            `json:"period"`
-	ProcedureType string               `json:"procedure_type"`
-	Threshold     ThresholdDTO         `json:"threshold"`
-	Employees     []EmployeePayrollDTO `json:"employees"`
+	OrgName   string               `json:"org_name"`
+	Title     string               `json:"title"`
+	Period    PeriodDTO            `json:"period"`
+	Threshold ThresholdDTO         `json:"threshold"`
+	Employees []EmployeePayrollDTO `json:"employees"`
 }
 
 type MonthlyResultDTO struct {
@@ -95,7 +94,6 @@ type CalculationDetailsDTO struct {
 	Input     CalculationInputDTO  `json:"input"`
 	Result    CalculationResultDTO `json:"result"`
 	CreatedAt string               `json:"created_at"`
-	UpdatedAt string               `json:"updated_at"`
 }
 
 type CalculationSummaryDTO struct {
@@ -103,12 +101,10 @@ type CalculationSummaryDTO struct {
 	OrgName        string    `json:"org_name"`
 	Title          string    `json:"title"`
 	Period         PeriodDTO `json:"period"`
-	ProcedureType  string    `json:"procedure_type"`
 	CheckedAt      string    `json:"checked_at"`
 	QuarterAverage string    `json:"quarter_average"`
 	Verdict        string    `json:"verdict"`
 	CreatedAt      string    `json:"created_at"`
-	UpdatedAt      string    `json:"updated_at"`
 }
 
 type CalculationListDTO struct {
@@ -141,12 +137,11 @@ func calculationInputFromDTO(dto CalculationInputDTO) (domain.CalculationInput, 
 	}
 
 	return domain.CalculationInput{
-		OrgName:       orgName,
-		Title:         title,
-		Period:        periodFromDTO(dto.Period),
-		ProcedureType: domain.ProcedureType(dto.ProcedureType),
-		Threshold:     threshold,
-		Employees:     employees,
+		OrgName:   orgName,
+		Title:     title,
+		Period:    periodFromDTO(dto.Period),
+		Threshold: threshold,
+		Employees: employees,
 	}, nil
 }
 
@@ -271,7 +266,6 @@ func calculationDetailsToDTO(calculation domain.Calculation) CalculationDetailsD
 		Input:     calculationInputToDTO(calculation.Input),
 		Result:    calculationResultToDTO(calculation.Result, calculation.EngineVersion),
 		CreatedAt: timeToString(calculation.CreatedAt),
-		UpdatedAt: timeToString(calculation.UpdatedAt),
 	}
 }
 
@@ -282,12 +276,11 @@ func calculationInputToDTO(input domain.CalculationInput) CalculationInputDTO {
 	}
 
 	return CalculationInputDTO{
-		OrgName:       input.OrgName,
-		Title:         input.Title,
-		Period:        periodToDTO(input.Period),
-		ProcedureType: string(input.ProcedureType),
-		Threshold:     thresholdToDTO(input.Threshold),
-		Employees:     employees,
+		OrgName:   input.OrgName,
+		Title:     input.Title,
+		Period:    periodToDTO(input.Period),
+		Threshold: thresholdToDTO(input.Threshold),
+		Employees: employees,
 	}
 }
 
@@ -395,12 +388,10 @@ func calculationSummaryToDTO(summary domain.CalculationSummary) CalculationSumma
 		OrgName:        summary.OrgName,
 		Title:          summary.Title,
 		Period:         periodToDTO(summary.Period),
-		ProcedureType:  string(summary.ProcedureType),
 		CheckedAt:      timeToString(summary.CheckedAt),
 		QuarterAverage: summary.QuarterAverage.String(),
 		Verdict:        string(summary.Verdict),
 		CreatedAt:      timeToString(summary.CreatedAt),
-		UpdatedAt:      timeToString(summary.UpdatedAt),
 	}
 }
 

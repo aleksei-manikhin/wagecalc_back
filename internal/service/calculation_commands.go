@@ -38,7 +38,6 @@ func (s *CalculationService) CreateCalculation(ctx context.Context, input domain
 		Result:        result,
 		EngineVersion: domain.EngineVersion,
 		CreatedAt:     now,
-		UpdatedAt:     now,
 	}
 	if err := s.repo.Create(ctx, calculation); err != nil {
 		return domain.Calculation{}, err

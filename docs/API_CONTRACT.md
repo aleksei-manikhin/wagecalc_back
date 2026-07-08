@@ -76,7 +76,6 @@ backend `id` расчета. Название организации и назв
     "year": 2026,
     "quarter": 3
   },
-  "procedure_type": "OBTAIN",
   "threshold": {
     "value_rf": "61328.67",
     "value_region": "70000.00",
@@ -154,7 +153,6 @@ backend `id` расчета. Название организации и назв
       "year": 2026,
       "quarter": 3
     },
-    "procedure_type": "OBTAIN",
     "threshold": {
       "value_rf": "61328.67",
       "value_region": "70000.00",
@@ -255,7 +253,6 @@ backend `id` расчета. Название организации и назв
     "engine_version": "salary-criterion-v1"
   },
   "created_at": "2026-07-06T12:00:00Z",
-  "updated_at": "2026-07-06T12:00:00Z"
 }
 ```
 
@@ -311,12 +308,10 @@ backend `id` расчета. Название организации и назв
         "year": 2026,
         "quarter": 3
       },
-      "procedure_type": "OBTAIN",
       "checked_at": "2026-07-06T12:00:00Z",
       "quarter_average": "96666.67",
       "verdict": "PASS",
       "created_at": "2026-07-06T12:00:00Z",
-      "updated_at": "2026-07-06T12:00:00Z"
     }
   ]
 }

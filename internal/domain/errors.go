@@ -4,7 +4,6 @@ type ErrorCode string
 
 const (
 	ErrorInvalidPeriod             ErrorCode = "INVALID_PERIOD"
-	ErrorInvalidProcedureType      ErrorCode = "INVALID_PROCEDURE_TYPE"
 	ErrorInvalidMonthCount         ErrorCode = "INVALID_MONTH_COUNT"
 	ErrorNegativeMoney             ErrorCode = "NEGATIVE_MONEY"
 	ErrorInvalidEmployeeIndex      ErrorCode = "INVALID_EMPLOYEE_INDEX"

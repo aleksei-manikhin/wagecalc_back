@@ -17,8 +17,7 @@ func TestCalculationEvaluator_Evaluate_FNSTestVector(t *testing.T) {
 	payments := repeatedPayments(11, [3]int64{6473300, 6489500, 6507800})
 	payments = append(payments, [3]int64{0, 6489500, 6507800})
 	input := domain.CalculationInput{
-		Period:        domain.Period{Year: 2026, Quarter: domain.Quarter3},
-		ProcedureType: domain.ProcedureTypeObtain,
+		Period: domain.Period{Year: 2026, Quarter: domain.Quarter3},
 		Threshold: domain.Threshold{
 			ValueRF: moneyPtr(6132867),
 		},
@@ -70,9 +69,8 @@ func TestCalculationEvaluator_Evaluate_FNSTestVector(t *testing.T) {
 func TestCalculationEvaluator_Evaluate_EmptyMonth(t *testing.T) {
 	evaluator := NewCalculationEvaluator()
 	input := domain.CalculationInput{
-		Period:        domain.Period{Year: 2026, Quarter: domain.Quarter3},
-		ProcedureType: domain.ProcedureTypeObtain,
-		Employees:     employeesFromMonthlyPayments(repeatedPayments(10, [3]int64{6000000, 0, 6600000})),
+		Period:    domain.Period{Year: 2026, Quarter: domain.Quarter3},
+		Employees: employeesFromMonthlyPayments(repeatedPayments(10, [3]int64{6000000, 0, 6600000})),
 	}
 	result, err := evaluator.Evaluate(input)
 	if err != nil {
@@ -91,8 +89,7 @@ func TestCalculationEvaluator_Evaluate_EmptyMonth(t *testing.T) {
 func TestCalculationEvaluator_Evaluate_AllZeroFailsWithPositiveThreshold(t *testing.T) {
 	evaluator := NewCalculationEvaluator()
 	input := domain.CalculationInput{
-		Period:        domain.Period{Year: 2026, Quarter: domain.Quarter3},
-		ProcedureType: domain.ProcedureTypeObtain,
+		Period: domain.Period{Year: 2026, Quarter: domain.Quarter3},
 		Threshold: domain.Threshold{
 			ValueRF: moneyPtr(1000000),
 		},
@@ -116,8 +113,7 @@ func TestCalculationEvaluator_Evaluate_AllZeroFailsWithPositiveThreshold(t *test
 func TestCalculationEvaluator_Evaluate_GPHExcludedFromHeadcount(t *testing.T) {
 	evaluator := NewCalculationEvaluator()
 	input := domain.CalculationInput{
-		Period:        domain.Period{Year: 2026, Quarter: domain.Quarter3},
-		ProcedureType: domain.ProcedureTypeObtain,
+		Period: domain.Period{Year: 2026, Quarter: domain.Quarter3},
 		Employees: []domain.EmployeePayroll{
 			employeeWithPayroll(1, [3]domain.MonthPayroll{
 				{Total140: domain.NewMoney(10000000), GPH160: domain.NewMoney(10000000)},
@@ -139,8 +135,7 @@ func TestCalculationEvaluator_Evaluate_GPHExcludedFromHeadcount(t *testing.T) {
 func TestCalculationEvaluator_Evaluate_UsesLowerRegionThreshold(t *testing.T) {
 	evaluator := NewCalculationEvaluator()
 	input := domain.CalculationInput{
-		Period:        domain.Period{Year: 2026, Quarter: domain.Quarter3},
-		ProcedureType: domain.ProcedureTypeObtain,
+		Period: domain.Period{Year: 2026, Quarter: domain.Quarter3},
 		Threshold: domain.Threshold{
 			ValueRF:     moneyPtr(7000000),
 			ValueRegion: moneyPtr(6100000),
@@ -164,8 +159,7 @@ func TestCalculationEvaluator_Evaluate_UsesLowerRegionThreshold(t *testing.T) {
 func TestCalculationEvaluator_Evaluate_EqualThresholdPasses(t *testing.T) {
 	evaluator := NewCalculationEvaluator()
 	input := domain.CalculationInput{
-		Period:        domain.Period{Year: 2026, Quarter: domain.Quarter3},
-		ProcedureType: domain.ProcedureTypeObtain,
+		Period: domain.Period{Year: 2026, Quarter: domain.Quarter3},
 		Threshold: domain.Threshold{
 			ValueRF: moneyPtr(6500000),
 		},
@@ -186,8 +180,7 @@ func TestCalculationEvaluator_Evaluate_EqualThresholdPasses(t *testing.T) {
 func TestCalculationEvaluator_Evaluate_RecommendationForDeficit(t *testing.T) {
 	evaluator := NewCalculationEvaluator()
 	input := domain.CalculationInput{
-		Period:        domain.Period{Year: 2026, Quarter: domain.Quarter3},
-		ProcedureType: domain.ProcedureTypeObtain,
+		Period: domain.Period{Year: 2026, Quarter: domain.Quarter3},
 		Threshold: domain.Threshold{
 			ValueRF: moneyPtr(6132867),
 		},
@@ -213,8 +206,7 @@ func TestCalculationEvaluator_Evaluate_RecommendationForDeficit(t *testing.T) {
 func TestCalculationEvaluator_Evaluate_GPHGreaterThanTotalAddsWarning(t *testing.T) {
 	evaluator := NewCalculationEvaluator()
 	input := domain.CalculationInput{
-		Period:        domain.Period{Year: 2026, Quarter: domain.Quarter3},
-		ProcedureType: domain.ProcedureTypeObtain,
+		Period: domain.Period{Year: 2026, Quarter: domain.Quarter3},
 		Employees: []domain.EmployeePayroll{
 			employeeWithPayroll(1, [3]domain.MonthPayroll{
 				{Total140: domain.NewMoney(10000), GPH160: domain.NewMoney(20000)},
