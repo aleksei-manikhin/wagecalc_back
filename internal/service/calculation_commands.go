@@ -26,11 +26,6 @@ func NewCalculationService(repo repository.CalculationRepository, idGenerator ID
 	}
 }
 
-func (s *CalculationService) EvaluateCalculation(ctx context.Context, input domain.CalculationInput) (domain.CalculationResult, error) {
-	checkedAt := s.now()
-	return s.evaluateAt(input, checkedAt)
-}
-
 func (s *CalculationService) CreateCalculation(ctx context.Context, input domain.CalculationInput) (domain.Calculation, error) {
 	now := s.now()
 	result, err := s.evaluateAt(input, now)

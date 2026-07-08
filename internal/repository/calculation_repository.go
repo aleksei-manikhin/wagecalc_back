@@ -22,5 +22,4 @@ type CalculationRepository interface {
 	GetByID(ctx context.Context, id string) (domain.Calculation, error)
 	List(ctx context.Context, filter CalculationListFilter) ([]domain.CalculationSummary, error)
 	Delete(ctx context.Context, id string) error
-	Update(ctx context.Context, calculation domain.Calculation) error
 }
