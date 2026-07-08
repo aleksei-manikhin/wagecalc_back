@@ -1,4 +1,4 @@
-package postgress
+package postgres
 
 import (
 	"context"
@@ -11,6 +11,8 @@ import (
 type CalculationRepository struct {
 	db *sql.DB
 }
+
+var _ repository.CalculationRepository = (*CalculationRepository)(nil)
 
 func NewCalculationRepository(db *sql.DB) *CalculationRepository {
 	return &CalculationRepository{
