@@ -10,7 +10,7 @@ import (
 var ErrCalculationNotFound = errors.New("calculation not found")
 
 type CalculationListFilter struct {
-	OrgRef  *string
+	OrgName *string
 	Year    *int
 	Quarter *domain.Quarter
 	Limit   int
