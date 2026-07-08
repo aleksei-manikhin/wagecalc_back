@@ -4,15 +4,15 @@ services:
     container_name: wagecalc-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_DB: wagecalc
-      POSTGRES_USER: wagecalc
-      POSTGRES_PASSWORD: wagecalc
+      POSTGRES_DB: ${POSTGRES_DB:-wagecalc}
+      POSTGRES_USER: ${POSTGRES_USER:-wagecalc}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-wagecalc}
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U wagecalc -d wagecalc"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-wagecalc} -d ${POSTGRES_DB:-wagecalc}"]
       interval: 5s
       timeout: 5s
       retries: 5
