@@ -1,7 +1,69 @@
 package main
 
-import "fmt"
+import (
+	"context"
+	"crypto/rand"
+	"database/sql"
+	"encoding/hex"
+	"log"
+	"net/http"
+	"time"
+
+	_ "github.com/lib/pq"
+
+	httpapi "lab.qoollo.com/practice/2026/wagecalc/wagecalc-backend/internal/api/http"
+	"lab.qoollo.com/practice/2026/wagecalc/wagecalc-backend/internal/config"
+	"lab.qoollo.com/practice/2026/wagecalc/wagecalc-backend/internal/service"
+	"lab.qoollo.com/practice/2026/wagecalc/wagecalc-backend/internal/storage/postgres"
+)
+
+type randomIDGenerator struct{}
+
+func (randomIDGenerator) NewID() string {
+	var bytes [16]byte
+	if _, err := rand.Read(bytes[:]); err != nil {
+		return time.Now().UTC().Format("20060102150405.000000000")
+	}
+	return hex.EncodeToString(bytes[:])
+}
+
+func openDB(ctx context.Context, databaseURL string) (*sql.DB, error) {
+	db, err := sql.Open("postgres", databaseURL)
+	if err != nil {
+		return nil, err
+	}
+
+	pingCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+
+	if err := db.PingContext(pingCtx); err != nil {
+		db.Close()
+		return nil, err
+	}
+
+	return db, nil
+}
 
 func main() {
-	fmt.Println("WageCalc backend started")
+	cfg, err := config.Load()
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	db, err := openDB(context.Background(), cfg.DatabaseURL)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer db.Close()
+
+	calculationRepo := postgres.NewCalculationRepository(db)
+	calculationService := service.NewCalculationService(calculationRepo, randomIDGenerator{})
+	router := httpapi.NewRouter(httpapi.RouterDeps{
+		CalculationService: calculationService,
+	})
+
+	log.Printf("WageCalc backend listening on %s", cfg.HTTPAddr)
+	if err := http.ListenAndServe(cfg.HTTPAddr, router); err != nil {
+		log.Fatal(err)
+	}
 }

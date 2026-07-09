@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"lab.qoollo.com/practice/2026/wagecalc/wagecalc-backend/internal/domain"
@@ -35,7 +36,13 @@ func (h *CalculationReadHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	summaries, err := h.service.ListCalculations(r.Context(), repository.CalculationListFilter{})
+	filter, err := calculationListFilterFromRequest(r)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+
+	summaries, err := h.service.ListCalculations(r.Context(), filter)
 	if err != nil {
 		writeError(w, err)
 		return
@@ -98,4 +105,51 @@ func calculationIDFromRequest(w http.ResponseWriter, r *http.Request) (string, b
 		return "", false
 	}
 	return id, true
+}
+
+func calculationListFilterFromRequest(r *http.Request) (repository.CalculationListFilter, error) {
+	query := r.URL.Query()
+	filter := repository.CalculationListFilter{}
+
+	if orgName := strings.TrimSpace(query.Get("org_name")); orgName != "" {
+		filter.OrgName = &orgName
+	}
+
+	if value := strings.TrimSpace(query.Get("year")); value != "" {
+		year, err := strconv.Atoi(value)
+		if err != nil {
+			return repository.CalculationListFilter{}, newValidationError("year", "year must be an integer")
+		}
+		filter.Year = &year
+	}
+
+	if value := strings.TrimSpace(query.Get("quarter")); value != "" {
+		quarterValue, err := strconv.Atoi(value)
+		if err != nil {
+			return repository.CalculationListFilter{}, newValidationError("quarter", "quarter must be an integer")
+		}
+		if quarterValue < int(domain.Quarter1) || quarterValue > int(domain.Quarter4) {
+			return repository.CalculationListFilter{}, newValidationError("quarter", "quarter must be between 1 and 4")
+		}
+		quarter := domain.Quarter(quarterValue)
+		filter.Quarter = &quarter
+	}
+
+	if value := strings.TrimSpace(query.Get("limit")); value != "" {
+		limit, err := strconv.Atoi(value)
+		if err != nil || limit <= 0 {
+			return repository.CalculationListFilter{}, newValidationError("limit", "limit must be a positive integer")
+		}
+		filter.Limit = limit
+	}
+
+	if value := strings.TrimSpace(query.Get("offset")); value != "" {
+		offset, err := strconv.Atoi(value)
+		if err != nil || offset < 0 {
+			return repository.CalculationListFilter{}, newValidationError("offset", "offset must be a non-negative integer")
+		}
+		filter.Offset = offset
+	}
+
+	return filter, nil
 }

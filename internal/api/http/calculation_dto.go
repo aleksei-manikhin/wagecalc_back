@@ -170,10 +170,18 @@ func thresholdFromDTO(dto ThresholdDTO) (domain.Threshold, error) {
 		return domain.Threshold{}, err
 	}
 
+	var regionCode *string
+	if dto.RegionCode != nil {
+		trimmedRegionCode := strings.TrimSpace(*dto.RegionCode)
+		if trimmedRegionCode != "" {
+			regionCode = &trimmedRegionCode
+		}
+	}
+
 	return domain.Threshold{
 		ValueRF:     valueRF,
 		ValueRegion: valueRegion,
-		RegionCode:  dto.RegionCode,
+		RegionCode:  regionCode,
 	}, nil
 }
 

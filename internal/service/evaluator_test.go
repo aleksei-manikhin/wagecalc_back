@@ -1,6 +1,7 @@
 package service
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -226,6 +227,59 @@ func TestCalculationEvaluator_Evaluate_GPHGreaterThanTotalAddsWarning(t *testing
 	warning := result.Warnings[0]
 	if warning.Code != domain.WarningGPHGreaterThanTotal {
 		t.Fatalf("Warning.Code = %s, want %s", warning.Code, domain.WarningGPHGreaterThanTotal)
+	}
+}
+
+func TestCalculationEvaluator_RejectsInvalidThreshold(t *testing.T) {
+	tests := []struct {
+		name      string
+		threshold domain.Threshold
+		field     string
+	}{
+		{"RF", domain.Threshold{ValueRF: moneyPtr(0)}, "threshold.value_rf"},
+		{"Region", domain.Threshold{ValueRegion: moneyPtr(0)}, "threshold.value_region"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := NewCalculationEvaluator().Evaluate(domain.CalculationInput{
+				Period:    domain.Period{Year: 2026, Quarter: domain.Quarter3},
+				Threshold: tt.threshold,
+			})
+
+			assertDomainError(t, err, domain.ErrorInvalidThreshold, tt.field)
+		})
+	}
+}
+
+func TestCalculationEvaluator_RejectsDuplicateEmployeeIndex(t *testing.T) {
+	employees := employeesFromMonthlyPayments([][3]int64{
+		{10000, 10000, 10000},
+		{20000, 20000, 20000},
+	})
+	employees[1].EmployeeIndex = employees[0].EmployeeIndex
+	_, err := NewCalculationEvaluator().Evaluate(domain.CalculationInput{
+		Period:    domain.Period{Year: 2026, Quarter: domain.Quarter3},
+		Employees: employees,
+	})
+	assertDomainError(t, err, domain.ErrorInvalidEmployeeIndex, "employees[1].employee_index")
+}
+
+func assertDomainError(t *testing.T, err error, code domain.ErrorCode, field string) {
+	t.Helper()
+	if err == nil {
+		t.Fatal("expected error, got nil")
+	}
+
+	var domainErr domain.DomainError
+	if !errors.As(err, &domainErr) {
+		t.Fatalf("error type = %T, want domain.DomainError", err)
+	}
+	if domainErr.Code != code {
+		t.Fatalf("error code = %s, want %s", domainErr.Code, code)
+	}
+	if domainErr.Field != field {
+		t.Fatalf("error field = %s, want %s", domainErr.Field, field)
 	}
 }
 
