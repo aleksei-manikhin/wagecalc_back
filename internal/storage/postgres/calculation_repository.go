@@ -103,8 +103,8 @@ func (r *CalculationRepository) List(ctx context.Context, filter repository.Calc
 		quarter = int(*filter.Quarter)
 	}
 	limit := filter.Limit
-	if limit <= 0 {
-		limit = 100
+	if limit < 0 {
+		limit = 0
 	}
 	offset := filter.Offset
 	if offset < 0 {
@@ -128,7 +128,7 @@ func (r *CalculationRepository) List(ctx context.Context, filter repository.Calc
 	and ($2::integer is null or c.period_year = $2)
 	and ($3::integer is null or c.period_quarter = $3)
 	order by c.created_at desc, c.id desc
-	limit $4 offset $5
+	limit nullif($4, 0) offset $5
 	`, orgName, year, quarter, limit, offset)
 	if err != nil {
 		return nil, err
