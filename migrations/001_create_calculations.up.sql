@@ -107,7 +107,7 @@ CREATE TABLE result_snapshots (
     delta_percent numeric(12, 2),
     verdict text NOT NULL,
     recommendation_type text NOT NULL,
-    estimated_quarter_fund_change bigint NOT NULL DEFAULT 0,
+    estimated_quarter_fund_change_cents bigint NOT NULL DEFAULT 0,
     warnings jsonb NOT NULL DEFAULT '[]'::jsonb,
     engine_version text NOT NULL,
     checked_at timestamptz NOT NULL,
@@ -131,7 +131,7 @@ CREATE TABLE result_snapshots (
     CONSTRAINT result_snapshots_recommendation_type_valid
         CHECK (recommendation_type IN ('CAN_DECREASE', 'NEED_INCREASE', 'NO_THRESHOLD')),
     CONSTRAINT result_snapshots_estimated_quarter_fund_change_non_negative
-        CHECK (estimated_quarter_fund_change >= 0),
+        CHECK (estimated_quarter_fund_change_cents >= 0),
     CONSTRAINT result_snapshots_warnings_is_array
         CHECK (jsonb_typeof(warnings) = 'array'),
     CONSTRAINT result_snapshots_engine_version_not_empty
