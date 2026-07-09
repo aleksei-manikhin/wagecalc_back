@@ -30,11 +30,46 @@ func validateCalculationInput(input domain.CalculationInput) error {
 	if err := input.Period.Validate(); err != nil {
 		return err
 	}
-	for _, employee := range input.Employees {
-		if employee.EmployeeIndex <= 0 {
-			return domain.NewDomainError(domain.ErrorInvalidEmployeeIndex, "employees.employee_index", "employee index must be greater than 0")
-		}
+
+	if input.Threshold.ValueRF != nil && !input.Threshold.ValueRF.IsPositive() {
+		return domain.NewDomainError(
+			domain.ErrorInvalidThreshold,
+			"threshold.value_rf",
+			"threshold must be greater than zero",
+		)
 	}
+
+	if input.Threshold.ValueRegion != nil && !input.Threshold.ValueRegion.IsPositive() {
+		return domain.NewDomainError(
+			domain.ErrorInvalidThreshold,
+			"threshold.value_region",
+			"threshold must be greater than zero",
+		)
+	}
+
+	seenEmployees := make(map[int]struct{}, len(input.Employees))
+	for index, employee := range input.Employees {
+		field := fmt.Sprintf("employees[%d].employee_index", index)
+
+		if employee.EmployeeIndex <= 0 {
+			return domain.NewDomainError(
+				domain.ErrorInvalidEmployeeIndex,
+				field,
+				"employee index must be greater than zero",
+			)
+		}
+
+		if _, exists := seenEmployees[employee.EmployeeIndex]; exists {
+			return domain.NewDomainError(
+				domain.ErrorInvalidEmployeeIndex,
+				field,
+				"employee index must be unique",
+			)
+		}
+
+		seenEmployees[employee.EmployeeIndex] = struct{}{}
+	}
+
 	return nil
 }
 
