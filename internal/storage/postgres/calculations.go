@@ -3,9 +3,21 @@ package postgres
 import (
 	"context"
 	"database/sql"
+	"errors"
+	"time"
 
 	"lab.qoollo.com/practice/2026/wagecalc/wagecalc-backend/internal/domain"
+	"lab.qoollo.com/practice/2026/wagecalc/wagecalc-backend/internal/repository"
 )
+
+type calculationBase struct {
+	ID            string
+	OrgName       string
+	Title         string
+	PeriodYear    int
+	PeriodQuarter int
+	CreatedAt     time.Time
+}
 
 func insertCalculation(ctx context.Context, tx *sql.Tx, calculation domain.Calculation, organizationID string) error {
 	_, err := tx.ExecContext(ctx, `
@@ -28,4 +40,35 @@ func insertCalculation(ctx context.Context, tx *sql.Tx, calculation domain.Calcu
 	)
 
 	return err
+}
+
+func getCalculationBase(ctx context.Context, db *sql.DB, id string) (calculationBase, error) {
+	var base calculationBase
+	err := db.QueryRowContext(ctx, `
+		select
+			c.id,
+			o.name,
+			c.title,
+			c.period_year,
+			c.period_quarter,
+			c.created_at
+		from calculations c
+		join organizations o on o.id = c.organization_id
+		where c.id = $1
+	`, id).Scan(
+		&base.ID,
+		&base.OrgName,
+		&base.Title,
+		&base.PeriodYear,
+		&base.PeriodQuarter,
+		&base.CreatedAt,
+	)
+	if errors.Is(err, sql.ErrNoRows) {
+		return calculationBase{}, repository.ErrCalculationNotFound
+	}
+	if err != nil {
+		return calculationBase{}, err
+	}
+
+	return base, nil
 }

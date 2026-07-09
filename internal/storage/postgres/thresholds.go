@@ -28,3 +28,29 @@ func insertThreshold(ctx context.Context, tx *sql.Tx, calculationID string, thre
 	)
 	return err
 }
+
+func getThreshold(ctx context.Context, db *sql.DB, calculationID string) (domain.Threshold, error) {
+	var valueRF sql.NullInt64
+	var valueRegion sql.NullInt64
+	var regionCode sql.NullString
+	err := db.QueryRowContext(ctx, `
+		select
+			value_rf_cents,
+			value_region_cents,
+			region_code
+		from thresholds
+		where calculation_id = $1
+	`, calculationID).Scan(
+		&valueRF,
+		&valueRegion,
+		&regionCode,
+	)
+	if err != nil {
+		return domain.Threshold{}, err
+	}
+	return domain.Threshold{
+		ValueRF:     nullInt64ToMoneyPtr(valueRF),
+		ValueRegion: nullInt64ToMoneyPtr(valueRegion),
+		RegionCode:  nullStringToStringPtr(regionCode),
+	}, nil
+}
