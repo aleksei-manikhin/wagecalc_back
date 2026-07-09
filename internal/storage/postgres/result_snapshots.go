@@ -28,7 +28,7 @@ func insertResultSnapshot(ctx context.Context, tx *sql.Tx, calculation domain.Ca
 			delta_percent,
 			verdict,
 			recommendation_type,
-			estimated_quarter_fund_change,
+			estimated_quarter_fund_change_cents,
 			warnings,
 			engine_version,
 			checked_at
@@ -69,7 +69,7 @@ func getResultSnapshot(ctx context.Context, db *sql.DB, calculationID string) (d
 			delta_percent,
 			verdict,
 			recommendation_type,
-			estimated_quarter_fund_change,
+			estimated_quarter_fund_change_cents,
 			warnings,
 			engine_version,
 			checked_at
