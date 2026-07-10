@@ -14,6 +14,8 @@ const (
 	ErrorMoneyTooManyDecimalDigits ErrorCode = "TOO_MANY_DECIMAL_DIGITS"
 	ErrorDivisionByZero            ErrorCode = "DIVISION_BY_ZERO"
 	ErrorInvalidThreshold          ErrorCode = "INVALID_THRESHOLD"
+	ErrorInvalidEmail              ErrorCode = "INVALID_EMAIL"
+	ErrorInvalidPassword           ErrorCode = "INVALID_PASSWORD"
 )
 
 type DomainError struct {
