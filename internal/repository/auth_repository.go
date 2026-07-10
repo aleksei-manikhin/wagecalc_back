@@ -1,0 +1,22 @@
+package repository
+
+import (
+	"context"
+	"errors"
+
+	"lab.qoollo.com/practice/2026/wagecalc/wagecalc-backend/internal/domain"
+)
+
+var (
+	ErrUserNotFound      = errors.New("user not found")
+	ErrAuthIdentityFound = errors.New("auth identity already exists")
+	ErrSessionNotFound   = errors.New("session not found")
+)
+
+type AuthRepository interface {
+	CreatePasswordUser(ctx context.Context, user domain.User, passwordHash string) (domain.User, error)
+	GetPasswordIdentityByEmail(ctx context.Context, email string) (domain.User, domain.AuthIdentity, error)
+	CreateSession(ctx context.Context, session domain.Session) (domain.Session, error)
+	GetUserBySessionTokenHash(ctx context.Context, tokenHash string) (domain.User, domain.Session, error)
+	DeleteSessionByTokenHash(ctx context.Context, tokenHash string) error
+}
