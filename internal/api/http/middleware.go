@@ -1,6 +1,9 @@
 package httpapi
 
-import "net/http"
+import (
+	"log/slog"
+	"net/http"
+)
 
 var allowedCORSOrigins = map[string]struct{}{
 	"http://localhost:3000": {},
@@ -18,10 +21,21 @@ func JSONHeaders(next http.Handler) http.Handler {
 	})
 }
 
-func Recovery(next http.Handler) http.Handler {
+func Recovery(logger *slog.Logger, next http.Handler) http.Handler {
+	if logger == nil {
+		logger = slog.Default()
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			if recovered := recover(); recovered != nil {
+				logger.Error(
+					"panic recovered",
+					"request_id", RequestIDFromContext(r.Context()),
+					"method", r.Method,
+					"path", r.URL.Path,
+					"error", recovered,
+				)
+
 				writeInternalError(w)
 			}
 		}()

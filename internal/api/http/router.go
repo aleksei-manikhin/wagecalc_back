@@ -1,6 +1,9 @@
 package httpapi
 
-import "net/http"
+import (
+	"log/slog"
+	"net/http"
+)
 
 type CalculationService interface {
 	CalculationWriteService
@@ -9,6 +12,7 @@ type CalculationService interface {
 
 type RouterDeps struct {
 	CalculationService CalculationService
+	Logger             *slog.Logger
 }
 
 func NewRouter(deps RouterDeps) http.Handler {
@@ -22,7 +26,17 @@ func NewRouter(deps RouterDeps) http.Handler {
 	mux.HandleFunc("/api/v1/calculations/{id}", calculationByIDHandler(readHandler))
 	mux.HandleFunc("/", notFoundHandler)
 
-	return CORS(Recovery(JSONHeaders(mux)))
+	logger := deps.Logger
+	if logger == nil {
+		logger = slog.Default()
+	}
+	handler := JSONHeaders(mux)
+	handler = Recovery(logger, handler)
+	handler = RequestLogger(logger, handler)
+	handler = RequestID(handler)
+	handler = CORS(handler)
+
+	return handler
 }
 
 func healthHandler(w http.ResponseWriter, r *http.Request) {
