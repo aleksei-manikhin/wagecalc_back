@@ -5,8 +5,9 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
-	"log"
+	"log/slog"
 	"net/http"
+	"os"
 	"time"
 
 	_ "github.com/lib/pq"
@@ -45,25 +46,33 @@ func openDB(ctx context.Context, databaseURL string) (*sql.DB, error) {
 }
 
 func main() {
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
+		Level: slog.LevelInfo,
+	}))
 	cfg, err := config.Load()
 	if err != nil {
-		log.Fatal(err)
+		logger.Error("config load failed", "error", err)
+		os.Exit(1)
 	}
 
 	db, err := openDB(context.Background(), cfg.DatabaseURL)
 	if err != nil {
-		log.Fatal(err)
+		logger.Error("database connection failed", "error", err)
+		os.Exit(1)
 	}
 	defer db.Close()
-
+	logger.Info("database connected")
 	calculationRepo := postgres.NewCalculationRepository(db)
 	calculationService := service.NewCalculationService(calculationRepo, randomIDGenerator{})
 	router := httpapi.NewRouter(httpapi.RouterDeps{
 		CalculationService: calculationService,
+		Logger:             logger,
 	})
 
-	log.Printf("WageCalc backend listening on %s", cfg.HTTPAddr)
+	logger.Info("server starting", "http_addr", cfg.HTTPAddr)
+
 	if err := http.ListenAndServe(cfg.HTTPAddr, router); err != nil {
-		log.Fatal(err)
+		logger.Error("server stopped with error", "error", err)
+		os.Exit(1)
 	}
 }
