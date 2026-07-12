@@ -63,3 +63,23 @@ func CORS(next http.Handler) http.Handler {
 		next.ServeHTTP(w, r)
 	})
 }
+
+func RequireAuth(authService AuthService, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if authService == nil {
+			writeInternalError(w)
+			return
+		}
+		token, ok := sessionTokenFromRequest(r)
+		if !ok {
+			writeError(w, unauthorizedError())
+			return
+		}
+		user, err := authService.Me(r.Context(), token)
+		if err != nil {
+			writeError(w, mapAuthError(err))
+			return
+		}
+		next.ServeHTTP(w, r.WithContext(contextWithAuthUser(r.Context(), user)))
+	})
+}

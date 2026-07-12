@@ -24,8 +24,14 @@ func NewRouter(deps RouterDeps) http.Handler {
 	authHandler := NewAuthHandler(deps.AuthService)
 
 	mux.HandleFunc("/health", healthHandler)
-	mux.HandleFunc("/api/v1/calculations", calculationsHandler(writeHandler, readHandler))
-	mux.HandleFunc("/api/v1/calculations/{id}", calculationByIDHandler(readHandler))
+	mux.Handle("/api/v1/calculations", RequireAuth(
+		deps.AuthService,
+		http.HandlerFunc(calculationsHandler(writeHandler, readHandler)),
+	))
+	mux.Handle("/api/v1/calculations/{id}", RequireAuth(
+		deps.AuthService,
+		http.HandlerFunc(calculationByIDHandler(readHandler)),
+	))
 	mux.HandleFunc("/", notFoundHandler)
 	mux.HandleFunc("/api/v1/auth/register", authHandler.Register)
 	mux.HandleFunc("/api/v1/auth/login", authHandler.Login)
