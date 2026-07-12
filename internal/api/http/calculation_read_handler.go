@@ -72,6 +72,7 @@ func (h *CalculationReadHandler) GetByID(w http.ResponseWriter, r *http.Request)
 	user, ok := AuthUserFromContext(r.Context())
 	if !ok {
 		writeError(w, unauthorizedError())
+		return
 	}
 	calculation, err := h.service.GetCalculation(r.Context(), user.ID, id)
 	if err != nil {
@@ -100,6 +101,7 @@ func (h *CalculationReadHandler) Delete(w http.ResponseWriter, r *http.Request) 
 	user, ok := AuthUserFromContext(r.Context())
 	if !ok {
 		writeError(w, unauthorizedError())
+		return
 	}
 
 	if err := h.service.DeleteCalculation(r.Context(), user.ID, id); err != nil {

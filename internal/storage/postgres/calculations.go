@@ -56,6 +56,7 @@ func getCalculationBase(ctx context.Context, db *sql.DB, userID, id string) (cal
 			c.created_at
 		from calculations c
 		join organizations o on o.id = c.organization_id
+		join organization_members om on om.organization_id = o.id
 		where c.id = $1
 		and om.user_id = $2
 	`, id, userID).Scan(
