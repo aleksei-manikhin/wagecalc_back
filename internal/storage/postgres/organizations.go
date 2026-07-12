@@ -4,15 +4,20 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
+	"time"
 )
 
-func getOrCreateOrganization(ctx context.Context, tx *sql.Tx, name string) (string, error) {
+func getOrCreateOrganization(ctx context.Context, tx *sql.Tx, userID, name string, createdAt time.Time) (string, error) {
+	normalizedName := normalizeOrganizationName(name)
 	var id string
 	err := tx.QueryRowContext(ctx, `
 		select id
-		from organizations
-		where lower(name) = lower($1)
-	`, name).Scan(&id)
+		from organizations o
+		join organization_members om on om.organization_id = o.id
+		where om.user_id = $1
+		and om.organization_name_key = lower($2)
+	`, userID, normalizedName).Scan(&id)
 	if err == nil {
 		return id, nil
 	}
@@ -20,13 +25,32 @@ func getOrCreateOrganization(ctx context.Context, tx *sql.Tx, name string) (stri
 		return "", err
 	}
 	err = tx.QueryRowContext(ctx, `
-		insert into organizations (name)
-		values ($1)
+		insert into organizations (name, normalized_name)
+		values ($1, $2)
 		returning id
-	`, name).Scan(&id)
+	`, name, normalizedName).Scan(&id)
 
 	if err != nil {
 		return "", err
 	}
+
+	_, err = tx.ExecContext(ctx, `
+		insert into organization_members (
+			organization_id,
+			user_id,
+			role,
+			organization_name_key,
+			created_at
+		)
+		values ($1, $2, 'OWNER', $3, $4)
+	`, id, userID, normalizedName, createdAt)
+	if err != nil {
+		return "", err
+	}
+
 	return id, nil
+}
+
+func normalizeOrganizationName(name string) string {
+	return strings.ToLower(strings.Join(strings.Fields(name), " "))
 }

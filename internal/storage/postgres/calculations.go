@@ -27,22 +27,24 @@ func insertCalculation(ctx context.Context, tx *sql.Tx, calculation domain.Calcu
 			title,
 			period_year,
 			period_quarter,
+			created_by_user_id, 
 			created_at
 		)
-		values ($1, $2, $3, $4, $5, $6)
+		values ($1, $2, $3, $4, $5, $6, $7)
 	`,
 		calculation.ID,
 		organizationID,
 		calculation.Input.Title,
 		calculation.Input.Period.Year,
 		int(calculation.Input.Period.Quarter),
+		calculation.CreatedByUserID,
 		calculation.CreatedAt,
 	)
 
 	return err
 }
 
-func getCalculationBase(ctx context.Context, db *sql.DB, id string) (calculationBase, error) {
+func getCalculationBase(ctx context.Context, db *sql.DB, userID, id string) (calculationBase, error) {
 	var base calculationBase
 	err := db.QueryRowContext(ctx, `
 		select
@@ -55,7 +57,8 @@ func getCalculationBase(ctx context.Context, db *sql.DB, id string) (calculation
 		from calculations c
 		join organizations o on o.id = c.organization_id
 		where c.id = $1
-	`, id).Scan(
+		and om.user_id = $2
+	`, id, userID).Scan(
 		&base.ID,
 		&base.OrgName,
 		&base.Title,
