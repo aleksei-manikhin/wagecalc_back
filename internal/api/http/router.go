@@ -12,6 +12,7 @@ type CalculationService interface {
 
 type RouterDeps struct {
 	CalculationService CalculationService
+	AuthService        AuthService
 	Logger             *slog.Logger
 }
 
@@ -20,11 +21,16 @@ func NewRouter(deps RouterDeps) http.Handler {
 
 	writeHandler := NewCalculationWriteHandler(deps.CalculationService)
 	readHandler := NewCalculationReadHandler(deps.CalculationService)
+	authHandler := NewAuthHandler(deps.AuthService)
 
 	mux.HandleFunc("/health", healthHandler)
 	mux.HandleFunc("/api/v1/calculations", calculationsHandler(writeHandler, readHandler))
 	mux.HandleFunc("/api/v1/calculations/{id}", calculationByIDHandler(readHandler))
 	mux.HandleFunc("/", notFoundHandler)
+	mux.HandleFunc("/api/v1/auth/register", authHandler.Register)
+	mux.HandleFunc("/api/v1/auth/login", authHandler.Login)
+	mux.HandleFunc("/api/v1/auth/logout", authHandler.Logout)
+	mux.HandleFunc("/api/v1/auth/me", authHandler.Me)
 
 	logger := deps.Logger
 	if logger == nil {

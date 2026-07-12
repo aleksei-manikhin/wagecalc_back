@@ -63,9 +63,12 @@ func main() {
 	defer db.Close()
 	logger.Info("database connected")
 	calculationRepo := postgres.NewCalculationRepository(db)
+	authRepo := postgres.NewAuthRepository(db)
+	authService := service.NewAuthService(authRepo)
 	calculationService := service.NewCalculationService(calculationRepo, randomIDGenerator{})
 	router := httpapi.NewRouter(httpapi.RouterDeps{
 		CalculationService: calculationService,
+		AuthService:        authService,
 		Logger:             logger,
 	})
 
