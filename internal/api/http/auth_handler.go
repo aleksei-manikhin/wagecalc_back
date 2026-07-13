@@ -21,11 +21,12 @@ type AuthService interface {
 }
 
 type AuthHandler struct {
-	service AuthService
+	service      AuthService
+	cookieSecure bool
 }
 
-func NewAuthHandler(service AuthService) *AuthHandler {
-	return &AuthHandler{service: service}
+func NewAuthHandler(service AuthService, cookieSecure bool) *AuthHandler {
+	return &AuthHandler{service: service, cookieSecure: cookieSecure}
 }
 
 func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
@@ -46,7 +47,7 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 		writeError(w, mapAuthError(err))
 		return
 	}
-	setSessionCookie(w, result.SessionToken, result.Session.ExpiresAt)
+	setSessionCookie(w, result.SessionToken, result.Session.ExpiresAt, h.cookieSecure)
 	writeJSON(w, http.StatusCreated, authResponseToDTO(result.User))
 }
 
@@ -68,7 +69,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		writeError(w, mapAuthError(err))
 		return
 	}
-	setSessionCookie(w, result.SessionToken, result.Session.ExpiresAt)
+	setSessionCookie(w, result.SessionToken, result.Session.ExpiresAt, h.cookieSecure)
 	writeJSON(w, http.StatusOK, authResponseToDTO(result.User))
 }
 
@@ -87,7 +88,7 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	clearSessionCookie(w)
+	clearSessionCookie(w, h.cookieSecure)
 	writeNoContent(w)
 }
 
@@ -120,7 +121,7 @@ func sessionTokenFromRequest(r *http.Request) (string, bool) {
 	return cookie.Value, true
 }
 
-func setSessionCookie(w http.ResponseWriter, token string, expiresAt time.Time) {
+func setSessionCookie(w http.ResponseWriter, token string, expiresAt time.Time, cookieSecure bool) {
 	maxAge := int(time.Until(expiresAt).Seconds())
 	if maxAge < 0 {
 		maxAge = 0
@@ -134,10 +135,11 @@ func setSessionCookie(w http.ResponseWriter, token string, expiresAt time.Time) 
 		Expires:  expiresAt,
 		HttpOnly: true,
 		SameSite: http.SameSiteLaxMode,
+		Secure:   cookieSecure,
 	})
 }
 
-func clearSessionCookie(w http.ResponseWriter) {
+func clearSessionCookie(w http.ResponseWriter, cookieSecure bool) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     sessionCookieName,
 		Value:    "",
@@ -145,6 +147,7 @@ func clearSessionCookie(w http.ResponseWriter) {
 		MaxAge:   -1,
 		HttpOnly: true,
 		SameSite: http.SameSiteLaxMode,
+		Secure:   cookieSecure,
 	})
 }
 

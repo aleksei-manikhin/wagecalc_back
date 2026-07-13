@@ -14,6 +14,7 @@ type RouterDeps struct {
 	CalculationService CalculationService
 	AuthService        AuthService
 	Logger             *slog.Logger
+	CookieSecure       bool
 }
 
 func NewRouter(deps RouterDeps) http.Handler {
@@ -21,7 +22,7 @@ func NewRouter(deps RouterDeps) http.Handler {
 
 	writeHandler := NewCalculationWriteHandler(deps.CalculationService)
 	readHandler := NewCalculationReadHandler(deps.CalculationService)
-	authHandler := NewAuthHandler(deps.AuthService)
+	authHandler := NewAuthHandler(deps.AuthService, deps.CookieSecure)
 
 	mux.HandleFunc("/health", healthHandler)
 	mux.Handle("/api/v1/calculations", RequireAuth(

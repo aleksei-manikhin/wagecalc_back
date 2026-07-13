@@ -70,6 +70,7 @@ func main() {
 		CalculationService: calculationService,
 		AuthService:        authService,
 		Logger:             logger,
+		CookieSecure:       cfg.CookieSecure,
 	})
 
 	logger.Info("server starting", "http_addr", cfg.HTTPAddr)
