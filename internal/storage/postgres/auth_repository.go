@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"time"
 
 	"github.com/lib/pq"
 	"lab.qoollo.com/practice/2026/wagecalc/wagecalc-backend/internal/domain"
@@ -227,4 +228,15 @@ func (r *AuthRepository) DeleteSessionByTokenHash(ctx context.Context, tokenHash
 func isUniqueViolation(err error) bool {
 	var pqErr *pq.Error
 	return errors.As(err, &pqErr) && pqErr.Code == "23505"
+}
+
+func (r *AuthRepository) DeleteExpiredSessions(ctx context.Context, now time.Time) (int64, error) {
+	result, err := r.db.ExecContext(ctx, `
+		delete from sessions
+		where expires_at <= $1
+	`, now)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }

@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"errors"
+	"time"
 
 	"lab.qoollo.com/practice/2026/wagecalc/wagecalc-backend/internal/domain"
 )
@@ -19,4 +20,5 @@ type AuthRepository interface {
 	CreateSession(ctx context.Context, session domain.Session) (domain.Session, error)
 	GetUserBySessionTokenHash(ctx context.Context, tokenHash string) (domain.User, domain.Session, error)
 	DeleteSessionByTokenHash(ctx context.Context, tokenHash string) error
+	DeleteExpiredSessions(ctx context.Context, now time.Time) (int64, error)
 }

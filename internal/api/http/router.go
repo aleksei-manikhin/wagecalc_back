@@ -15,6 +15,7 @@ type RouterDeps struct {
 	AuthService        AuthService
 	Logger             *slog.Logger
 	CookieSecure       bool
+	CORSAllowedOrigins []string
 }
 
 func NewRouter(deps RouterDeps) http.Handler {
@@ -47,7 +48,7 @@ func NewRouter(deps RouterDeps) http.Handler {
 	handler = Recovery(logger, handler)
 	handler = RequestLogger(logger, handler)
 	handler = RequestID(handler)
-	handler = CORS(handler)
+	handler = CORS(deps.CORSAllowedOrigins, handler)
 
 	return handler
 }

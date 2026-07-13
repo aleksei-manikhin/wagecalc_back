@@ -10,12 +10,14 @@ import (
 const defaultHTTPAddr = ":8080"
 
 type Config struct {
-	HTTPAddr     string
-	DatabaseURL  string
-	CookieSecure bool
+	HTTPAddr           string
+	DatabaseURL        string
+	CookieSecure       bool
+	CORSAllowedOrigins []string
 }
 
 func Load() (Config, error) {
+
 	httpAddr := strings.TrimSpace(os.Getenv("HTTP_ADDR"))
 	if httpAddr == "" {
 		httpAddr = defaultHTTPAddr
@@ -33,9 +35,38 @@ func Load() (Config, error) {
 		}
 		cookieSecure = parsed
 	}
+	corsAllowedOrigins, err := parseCORSAllowedOrigins(os.Getenv("CORS_ALLOWED_ORIGINS"))
+	if err != nil {
+		return Config{}, err
+	}
 	return Config{
-		HTTPAddr:     httpAddr,
-		DatabaseURL:  databaseURL,
-		CookieSecure: cookieSecure,
+		HTTPAddr:           httpAddr,
+		DatabaseURL:        databaseURL,
+		CookieSecure:       cookieSecure,
+		CORSAllowedOrigins: corsAllowedOrigins,
 	}, nil
+}
+
+func parseCORSAllowedOrigins(value string) ([]string, error) {
+	parts := strings.Split(value, ",")
+	origins := make([]string, 0, len(parts))
+	seen := make(map[string]struct{}, len(parts))
+
+	for _, part := range parts {
+		origin := strings.TrimSpace(part)
+		if origin == "" {
+			continue
+		}
+		if origin == "*" {
+			return nil, errors.New("CORS_ALLOWED_ORIGINS cannot contain * when credentials are enabled")
+		}
+		if _, ok := seen[origin]; ok {
+			continue
+		}
+
+		seen[origin] = struct{}{}
+		origins = append(origins, origin)
+	}
+
+	return origins, nil
 }

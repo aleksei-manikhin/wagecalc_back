@@ -158,3 +158,7 @@ func hashSessionToken(token string) string {
 func IsAuthNotFound(err error) bool {
 	return errors.Is(err, repository.ErrUserNotFound) || errors.Is(err, repository.ErrSessionNotFound)
 }
+
+func (s *AuthService) CleanupExpiredSessions(ctx context.Context) (int64, error) {
+	return s.repo.DeleteExpiredSessions(ctx, s.now())
+}
