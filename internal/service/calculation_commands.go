@@ -26,19 +26,18 @@ func NewCalculationService(repo repository.CalculationRepository, idGenerator ID
 	}
 }
 
-func (s *CalculationService) CreateCalculation(ctx context.Context, userID string, input domain.CalculationInput) (domain.Calculation, error) {
+func (s *CalculationService) CreateCalculation(ctx context.Context, input domain.CalculationInput) (domain.Calculation, error) {
 	now := s.now()
 	result, err := s.evaluateAt(input, now)
 	if err != nil {
 		return domain.Calculation{}, err
 	}
 	calculation := domain.Calculation{
-		ID:              s.idGenerator.NewID(),
-		Input:           input,
-		Result:          result,
-		EngineVersion:   domain.EngineVersion,
-		CreatedByUserID: userID,
-		CreatedAt:       now,
+		ID:            s.idGenerator.NewID(),
+		Input:         input,
+		Result:        result,
+		EngineVersion: domain.EngineVersion,
+		CreatedAt:     now,
 	}
 	if err := s.repo.Create(ctx, calculation); err != nil {
 		return domain.Calculation{}, err
@@ -55,6 +54,6 @@ func (s *CalculationService) evaluateAt(input domain.CalculationInput, checkedAt
 	return evaluator.Evaluate(input)
 }
 
-func (s *CalculationService) DeleteCalculation(ctx context.Context, userID string, id string) error {
-	return s.repo.Delete(ctx, userID, id)
+func (s *CalculationService) DeleteCalculation(ctx context.Context, id string) error {
+	return s.repo.Delete(ctx, id)
 }
