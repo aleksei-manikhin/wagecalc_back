@@ -19,7 +19,7 @@ type CalculationListFilter struct {
 
 type CalculationRepository interface {
 	Create(ctx context.Context, calculation domain.Calculation) error
-	GetByID(ctx context.Context, userID, id string) (domain.Calculation, error)
-	List(ctx context.Context, userID string, filter CalculationListFilter) ([]domain.CalculationSummary, error)
-	Delete(ctx context.Context, userID, id string) error
+	GetByID(ctx context.Context, id string) (domain.Calculation, error)
+	List(ctx context.Context, filter CalculationListFilter) ([]domain.CalculationSummary, error)
+	Delete(ctx context.Context, id string) error
 }

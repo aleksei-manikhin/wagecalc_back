@@ -24,19 +24,16 @@ type fakeCalculationRepository struct {
 	listCalled   bool
 	deleteCalled bool
 
-	getByIDUserID string
 	getByIDArg    string
 	getByIDResult domain.Calculation
 	getByIDErr    error
 
-	listUserID string
 	listFilter repository.CalculationListFilter
 	listResult []domain.CalculationSummary
 	listErr    error
 
-	deleteUserID string
-	deleteArg    string
-	deleteErr    error
+	deleteArg string
+	deleteErr error
 }
 
 func (r *fakeCalculationRepository) Create(ctx context.Context, calculation domain.Calculation) error {
@@ -45,8 +42,7 @@ func (r *fakeCalculationRepository) Create(ctx context.Context, calculation doma
 	return nil
 }
 
-func (r *fakeCalculationRepository) GetByID(ctx context.Context, userID string, id string) (domain.Calculation, error) {
-	r.getByIDUserID = userID
+func (r *fakeCalculationRepository) GetByID(ctx context.Context, id string) (domain.Calculation, error) {
 	r.getByIDArg = id
 	if r.getByIDErr != nil {
 		return domain.Calculation{}, r.getByIDErr
@@ -54,9 +50,8 @@ func (r *fakeCalculationRepository) GetByID(ctx context.Context, userID string, 
 	return r.getByIDResult, nil
 }
 
-func (r *fakeCalculationRepository) List(ctx context.Context, userID string, filter repository.CalculationListFilter) ([]domain.CalculationSummary, error) {
+func (r *fakeCalculationRepository) List(ctx context.Context, filter repository.CalculationListFilter) ([]domain.CalculationSummary, error) {
 	r.listCalled = true
-	r.listUserID = userID
 	r.listFilter = filter
 	if r.listErr != nil {
 		return nil, r.listErr
@@ -64,9 +59,8 @@ func (r *fakeCalculationRepository) List(ctx context.Context, userID string, fil
 	return r.listResult, nil
 }
 
-func (r *fakeCalculationRepository) Delete(ctx context.Context, userID string, id string) error {
+func (r *fakeCalculationRepository) Delete(ctx context.Context, id string) error {
 	r.deleteCalled = true
-	r.deleteUserID = userID
 	r.deleteArg = id
 	return r.deleteErr
 }
@@ -87,7 +81,7 @@ func TestCalculationService_CreateCalculation(t *testing.T) {
 			{6500000, 6500000, 6500000},
 		}),
 	}
-	calculation, err := service.CreateCalculation(context.Background(), "user-id", input)
+	calculation, err := service.CreateCalculation(context.Background(), input)
 	if err != nil {
 		t.Fatalf("CreateCalculation() error = %v", err)
 	}
@@ -115,9 +109,6 @@ func TestCalculationService_CreateCalculation(t *testing.T) {
 	if !repo.created.Result.CheckedAt.Equal(fixedTime) {
 		t.Fatalf("saved Result.CheckedAt = %s, want %s", repo.created.Result.CheckedAt, fixedTime)
 	}
-	if repo.created.CreatedByUserID != "user-id" {
-		t.Fatalf("CreatedByUserID = %s, want user-id", repo.created.CreatedByUserID)
-	}
 }
 
 func TestCalculationService_GetCalculation(t *testing.T) {
@@ -128,7 +119,7 @@ func TestCalculationService_GetCalculation(t *testing.T) {
 		getByIDResult: expected,
 	}
 	service := NewCalculationService(repo, fakeIDGenerator{id: "unused-id"})
-	calculation, err := service.GetCalculation(context.Background(), "user-id", "calculation-id")
+	calculation, err := service.GetCalculation(context.Background(), "calculation-id")
 	if err != nil {
 		t.Fatalf("GetCalculation() error = %v", err)
 	}
@@ -137,9 +128,6 @@ func TestCalculationService_GetCalculation(t *testing.T) {
 	}
 	if calculation.ID != expected.ID {
 		t.Fatalf("ID = %s, want %s", calculation.ID, expected.ID)
-	}
-	if repo.getByIDUserID != "user-id" {
-		t.Fatalf("GetByID userID = %s, want user-id", repo.getByIDUserID)
 	}
 }
 
@@ -162,7 +150,7 @@ func TestCalculationService_ListCalculations(t *testing.T) {
 		listResult: expected,
 	}
 	service := NewCalculationService(repo, fakeIDGenerator{id: "unused-id"})
-	items, err := service.ListCalculations(context.Background(), "user-id", filter)
+	items, err := service.ListCalculations(context.Background(), filter)
 	if err != nil {
 		t.Fatalf("ListCalculations() error = %v", err)
 	}
@@ -178,15 +166,12 @@ func TestCalculationService_ListCalculations(t *testing.T) {
 	if items[0].ID != expected[0].ID {
 		t.Fatalf("items[0].ID = %s, want %s", items[0].ID, expected[0].ID)
 	}
-	if repo.listUserID != "user-id" {
-		t.Fatalf("List userID = %s, want user-id", repo.listUserID)
-	}
 }
 
 func TestCalculationService_DeleteCalculation(t *testing.T) {
 	repo := &fakeCalculationRepository{}
 	service := NewCalculationService(repo, fakeIDGenerator{id: "unused-id"})
-	err := service.DeleteCalculation(context.Background(), "user-id", "calculation-id")
+	err := service.DeleteCalculation(context.Background(), "calculation-id")
 	if err != nil {
 		t.Fatalf("DeleteCalculation() error = %v", err)
 	}
@@ -195,8 +180,5 @@ func TestCalculationService_DeleteCalculation(t *testing.T) {
 	}
 	if repo.deleteArg != "calculation-id" {
 		t.Fatalf("Delete id = %s, want calculation-id", repo.deleteArg)
-	}
-	if repo.deleteUserID != "user-id" {
-		t.Fatalf("Delete userID = %s, want user-id", repo.deleteUserID)
 	}
 }

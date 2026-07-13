@@ -23,12 +23,11 @@ type CalculationInput struct {
 }
 
 type Calculation struct {
-	ID              string
-	Input           CalculationInput
-	Result          CalculationResult
-	EngineVersion   string
-	CreatedByUserID string
-	CreatedAt       time.Time
+	ID            string
+	Input         CalculationInput
+	Result        CalculationResult
+	EngineVersion string
+	CreatedAt     time.Time
 }
 
 type CalculationSummary struct {
