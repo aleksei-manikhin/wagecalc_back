@@ -63,10 +63,21 @@ func main() {
 	defer db.Close()
 	logger.Info("database connected")
 	calculationRepo := postgres.NewCalculationRepository(db)
+	authRepo := postgres.NewAuthRepository(db)
+	authService := service.NewAuthService(authRepo)
+	deletedSessions, err := authService.CleanupExpiredSessions(context.Background())
+	if err != nil {
+		logger.Warn("expired sessions cleanup failed", "error", err)
+	} else {
+		logger.Info("expired sessions cleanup completed", "deleted_sessions", deletedSessions)
+	}
 	calculationService := service.NewCalculationService(calculationRepo, randomIDGenerator{})
 	router := httpapi.NewRouter(httpapi.RouterDeps{
 		CalculationService: calculationService,
+		AuthService:        authService,
 		Logger:             logger,
+		CookieSecure:       cfg.CookieSecure,
+		CORSAllowedOrigins: cfg.CORSAllowedOrigins,
 	})
 
 	logger.Info("server starting", "http_addr", cfg.HTTPAddr)

@@ -27,14 +27,15 @@ func TestCalculationRepository_Integration_NoThresholdRoundTrip(t *testing.T) {
 func assertCalculationRoundTrip(t *testing.T, threshold domain.Threshold) {
 	t.Helper()
 
-	repo := openIntegrationRepository(t)
+	repo, db := openIntegrationRepository(t)
+	userID := createIntegrationUser(t, db)
 	want := integrationCalculation(t, threshold)
-
+	want.CreatedByUserID = userID
 	if err := repo.Create(context.Background(), want); err != nil {
 		t.Fatalf("Create() error = %v", err)
 	}
 
-	got, err := repo.GetByID(context.Background(), want.ID)
+	got, err := repo.GetByID(context.Background(), userID, want.ID)
 	if err != nil {
 		t.Fatalf("GetByID() error = %v", err)
 	}
@@ -50,7 +51,7 @@ func assertCalculationRoundTrip(t *testing.T, threshold domain.Threshold) {
 	}
 }
 
-func openIntegrationRepository(t *testing.T) *CalculationRepository {
+func openIntegrationRepository(t *testing.T) (*CalculationRepository, *sql.DB) {
 	t.Helper()
 
 	databaseURL := os.Getenv("TEST_DATABASE_URL")
@@ -67,16 +68,16 @@ func openIntegrationRepository(t *testing.T) *CalculationRepository {
 	if err := db.PingContext(context.Background()); err != nil {
 		t.Fatalf("PingContext() error = %v", err)
 	}
-
 	_, err = db.Exec(`
 		TRUNCATE result_snapshots, monthly_results, thresholds,
-			payroll_entries, calculations, organizations CASCADE
+	payroll_entries, calculations, organization_members,
+	sessions, auth_identities, users, organizations CASCADE
 	`)
 	if err != nil {
 		t.Fatalf("truncate database: %v", err)
 	}
 
-	return NewCalculationRepository(db)
+	return NewCalculationRepository(db), db
 }
 
 func integrationCalculation(t *testing.T, threshold domain.Threshold) domain.Calculation {
@@ -119,4 +120,20 @@ func integrationCalculation(t *testing.T, threshold domain.Threshold) domain.Cal
 func integrationMoneyPtr(cents int64) *domain.Money {
 	value := domain.NewMoney(cents)
 	return &value
+}
+
+func createIntegrationUser(t *testing.T, db *sql.DB) string {
+	t.Helper()
+
+	var id string
+	err := db.QueryRow(`
+		insert into users (email, display_name, created_at, updated_at)
+		values ('integration@example.com', 'Integration User', now(), now())
+		returning id
+	`).Scan(&id)
+	if err != nil {
+		t.Fatalf("create integration user: %v", err)
+	}
+
+	return id
 }
