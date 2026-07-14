@@ -16,6 +16,7 @@ const (
 	ErrorInvalidThreshold          ErrorCode = "INVALID_THRESHOLD"
 	ErrorInvalidEmail              ErrorCode = "INVALID_EMAIL"
 	ErrorInvalidPassword           ErrorCode = "INVALID_PASSWORD"
+	ErrorInvalidPasswordResetCode  ErrorCode = "INVALID_PASSWORD_RESET_CODE"
 )
 
 type DomainError struct {

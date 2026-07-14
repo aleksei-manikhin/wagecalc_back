@@ -15,11 +15,22 @@ import (
 	"lab.qoollo.com/practice/2026/wagecalc/wagecalc-backend/internal/repository"
 )
 
-const sessionTTL = 7 * 24 * time.Hour
+const (
+	sessionTTL                   = 7 * 24 * time.Hour
+	passwordResetTTL             = 15 * time.Minute
+	passwordResetMaxAttempts     = 5
+	passwordResetRequestCooldown = 5 * time.Minute
+)
+
+type EmailSender interface {
+	SendPasswordResetCode(ctx context.Context, to string, code string) error
+}
 
 type AuthService struct {
-	repo repository.AuthRepository
-	now  func() time.Time
+	repo                repository.AuthRepository
+	emailSender         EmailSender
+	passwordResetSecret string
+	now                 func() time.Time
 }
 
 type AuthResult struct {
@@ -28,10 +39,12 @@ type AuthResult struct {
 	Session      domain.Session
 }
 
-func NewAuthService(repo repository.AuthRepository) *AuthService {
+func NewAuthService(repo repository.AuthRepository, emailSender EmailSender, passwordResetSecret string) *AuthService {
 	return &AuthService{
-		repo: repo,
-		now:  time.Now,
+		repo:                repo,
+		emailSender:         emailSender,
+		passwordResetSecret: passwordResetSecret,
+		now:                 time.Now,
 	}
 }
 

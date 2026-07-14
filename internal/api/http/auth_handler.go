@@ -18,6 +18,8 @@ type AuthService interface {
 	Login(ctx context.Context, email string, password string) (service.AuthResult, error)
 	Logout(ctx context.Context, sessionToken string) error
 	Me(ctx context.Context, sessionToken string) (domain.User, error)
+	RequestPasswordReset(ctx context.Context, email string) error
+	ConfirmPasswordReset(ctx context.Context, email string, code string, newPassword string) error
 }
 
 type AuthHandler struct {
@@ -163,8 +165,74 @@ func mapAuthError(err error) error {
 	if errors.Is(err, repository.ErrAuthIdentityFound) {
 		return conflictError()
 	}
+	if errors.Is(err, repository.ErrPasswordResetCodeNotFound) {
+		return invalidPasswordResetCodeError()
+	}
+	var domainErr domain.DomainError
+	if errors.As(err, &domainErr) && domainErr.Code == domain.ErrorInvalidPasswordResetCode {
+		return invalidPasswordResetCodeError()
+	}
 	if service.IsAuthNotFound(err) {
 		return unauthorizedError()
 	}
 	return err
+}
+
+func (h *AuthHandler) RequestPasswordReset(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	if !requireMethod(w, r, http.MethodPost) {
+		return
+	}
+
+	var requestDTO PasswordResetRequestDTO
+	if err := decodeJSON(r, &requestDTO); err != nil {
+		writeError(w, err)
+		return
+	}
+
+	if err := h.service.RequestPasswordReset(
+		r.Context(),
+		requestDTO.Email,
+	); err != nil {
+		writeError(w, mapAuthError(err))
+		return
+	}
+
+	writeNoContent(w)
+}
+
+func (h *AuthHandler) ConfirmPasswordReset(w http.ResponseWriter, r *http.Request) {
+	if !requireMethod(w, r, http.MethodPost) {
+		return
+	}
+
+	var requestDTO PasswordResetConfirmDTO
+	if err := decodeJSON(r, &requestDTO); err != nil {
+		writeError(w, err)
+		return
+	}
+
+	if err := h.service.ConfirmPasswordReset(
+		r.Context(),
+		requestDTO.Email,
+		requestDTO.Code,
+		requestDTO.NewPassword,
+	); err != nil {
+		writeError(w, mapAuthError(err))
+		return
+	}
+
+	writeNoContent(w)
+}
+
+func invalidPasswordResetCodeError() *apiError {
+	return newAPIError(
+		http.StatusUnprocessableEntity,
+		"INVALID_PASSWORD_RESET_CODE",
+		"invalid or expired password reset code",
+		"code",
+		nil,
+	)
 }

@@ -10,10 +10,17 @@ import (
 const defaultHTTPAddr = ":8080"
 
 type Config struct {
-	HTTPAddr           string
-	DatabaseURL        string
-	CookieSecure       bool
-	CORSAllowedOrigins []string
+	HTTPAddr            string
+	DatabaseURL         string
+	CookieSecure        bool
+	CORSAllowedOrigins  []string
+	PasswordResetSecret string
+	SMTPHost            string
+	SMTPPort            int
+	SMTPUsername        string
+	SMTPPassword        string
+	SMTPFrom            string
+	SMTPSecurity        string
 }
 
 func Load() (Config, error) {
@@ -39,11 +46,65 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	passwordResetSecret := strings.TrimSpace(
+		os.Getenv("PASSWORD_RESET_SECRET"),
+	)
+	if len(passwordResetSecret) < 32 {
+		return Config{}, errors.New(
+			"PASSWORD_RESET_SECRET must contain at least 32 characters",
+		)
+	}
+
+	smtpHost := strings.TrimSpace(os.Getenv("SMTP_HOST"))
+	if smtpHost == "" {
+		return Config{}, errors.New("SMTP_HOST is required")
+	}
+
+	smtpPort := 587
+	if value := strings.TrimSpace(os.Getenv("SMTP_PORT")); value != "" {
+		parsed, err := strconv.Atoi(value)
+		if err != nil || parsed < 1 || parsed > 65535 {
+			return Config{}, errors.New("invalid SMTP_PORT")
+		}
+		smtpPort = parsed
+	}
+
+	smtpFrom := strings.TrimSpace(os.Getenv("SMTP_FROM"))
+	if smtpFrom == "" {
+		return Config{}, errors.New("SMTP_FROM is required")
+	}
+
+	smtpSecurity := strings.ToLower(
+		strings.TrimSpace(os.Getenv("SMTP_SECURITY")),
+	)
+	if smtpSecurity == "" {
+		smtpSecurity = "starttls"
+	}
+	if smtpSecurity != "none" && smtpSecurity != "starttls" && smtpSecurity != "tls" {
+		return Config{}, errors.New(
+			"SMTP_SECURITY must be one of: none, starttls, tls",
+		)
+	}
+
+	smtpUsername := strings.TrimSpace(os.Getenv("SMTP_USERNAME"))
+	smtpPassword := os.Getenv("SMTP_PASSWORD")
+	if (smtpUsername == "") != (smtpPassword == "") {
+		return Config{}, errors.New(
+			"SMTP_USERNAME and SMTP_PASSWORD must be set together",
+		)
+	}
 	return Config{
-		HTTPAddr:           httpAddr,
-		DatabaseURL:        databaseURL,
-		CookieSecure:       cookieSecure,
-		CORSAllowedOrigins: corsAllowedOrigins,
+		HTTPAddr:            httpAddr,
+		DatabaseURL:         databaseURL,
+		CookieSecure:        cookieSecure,
+		CORSAllowedOrigins:  corsAllowedOrigins,
+		PasswordResetSecret: passwordResetSecret,
+		SMTPHost:            smtpHost,
+		SMTPPort:            smtpPort,
+		SMTPUsername:        smtpUsername,
+		SMTPPassword:        smtpPassword,
+		SMTPFrom:            smtpFrom,
+		SMTPSecurity:        smtpSecurity,
 	}, nil
 }
 

@@ -34,3 +34,13 @@ func authUserToDTO(user domain.User) AuthUserDTO {
 func authResponseToDTO(user domain.User) AuthResponseDTO {
 	return AuthResponseDTO{User: authUserToDTO(user)}
 }
+
+type PasswordResetRequestDTO struct {
+	Email string `json:"email"`
+}
+
+type PasswordResetConfirmDTO struct {
+	Email       string `json:"email"`
+	Code        string `json:"code"`
+	NewPassword string `json:"new_password"`
+}

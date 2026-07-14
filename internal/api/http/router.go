@@ -39,7 +39,8 @@ func NewRouter(deps RouterDeps) http.Handler {
 	mux.HandleFunc("/api/v1/auth/login", authHandler.Login)
 	mux.HandleFunc("/api/v1/auth/logout", authHandler.Logout)
 	mux.HandleFunc("/api/v1/auth/me", authHandler.Me)
-
+	mux.HandleFunc("/api/v1/auth/password-reset/request", authHandler.RequestPasswordReset)
+	mux.HandleFunc("/api/v1/auth/password-reset/confirm", authHandler.ConfirmPasswordReset)
 	logger := deps.Logger
 	if logger == nil {
 		logger = slog.Default()

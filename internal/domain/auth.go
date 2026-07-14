@@ -26,3 +26,13 @@ type AuthIdentity struct {
 	PasswordHash   *string
 	CreatedAt      time.Time
 }
+
+type PasswordResetCode struct {
+	ID        string
+	UserID    string
+	CodeHash  string
+	ExpiresAt time.Time
+	UsedAt    *time.Time
+	Attempts  int
+	CreatedAt time.Time
+}

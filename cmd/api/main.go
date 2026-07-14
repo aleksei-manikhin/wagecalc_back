@@ -14,6 +14,7 @@ import (
 
 	httpapi "lab.qoollo.com/practice/2026/wagecalc/wagecalc-backend/internal/api/http"
 	"lab.qoollo.com/practice/2026/wagecalc/wagecalc-backend/internal/config"
+	"lab.qoollo.com/practice/2026/wagecalc/wagecalc-backend/internal/email"
 	"lab.qoollo.com/practice/2026/wagecalc/wagecalc-backend/internal/service"
 	"lab.qoollo.com/practice/2026/wagecalc/wagecalc-backend/internal/storage/postgres"
 )
@@ -64,7 +65,27 @@ func main() {
 	logger.Info("database connected")
 	calculationRepo := postgres.NewCalculationRepository(db)
 	authRepo := postgres.NewAuthRepository(db)
-	authService := service.NewAuthService(authRepo)
+	passwordResetSender, err := email.NewPasswordResetSender(
+		email.SMTPConfig{
+			Host:     cfg.SMTPHost,
+			Port:     cfg.SMTPPort,
+			Username: cfg.SMTPUsername,
+			Password: cfg.SMTPPassword,
+			From:     cfg.SMTPFrom,
+			Security: cfg.SMTPSecurity,
+			Timeout:  10 * time.Second,
+		},
+	)
+	if err != nil {
+		logger.Error("email sender init failed", "error", err)
+		os.Exit(1)
+	}
+
+	authService := service.NewAuthService(
+		authRepo,
+		passwordResetSender,
+		cfg.PasswordResetSecret,
+	)
 	deletedSessions, err := authService.CleanupExpiredSessions(context.Background())
 	if err != nil {
 		logger.Warn("expired sessions cleanup failed", "error", err)

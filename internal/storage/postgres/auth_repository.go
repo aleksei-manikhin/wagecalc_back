@@ -240,3 +240,155 @@ func (r *AuthRepository) DeleteExpiredSessions(ctx context.Context, now time.Tim
 	}
 	return result.RowsAffected()
 }
+
+func (r *AuthRepository) CreatePasswordResetCode(ctx context.Context, resetCode domain.PasswordResetCode) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	_, err = tx.ExecContext(ctx, `
+		update password_reset_codes
+		set used_at = $2
+		where user_id = $1
+		and used_at is null
+	`, resetCode.UserID, resetCode.CreatedAt)
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `
+		insert into password_reset_codes (
+			user_id,
+			code_hash,
+			expires_at,
+			attempts,
+			created_at
+		)
+		values ($1, $2, $3, $4, $5)
+	`,
+		resetCode.UserID,
+		resetCode.CodeHash,
+		resetCode.ExpiresAt,
+		resetCode.Attempts,
+		resetCode.CreatedAt,
+	)
+	if err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func (r *AuthRepository) GetActivePasswordResetCodeByUserID(ctx context.Context, userID string) (domain.PasswordResetCode, error) {
+	var resetCode domain.PasswordResetCode
+	err := r.db.QueryRowContext(ctx, `
+		select
+			id,
+			user_id,
+			code_hash,
+			expires_at,
+			attempts,
+			created_at
+		from password_reset_codes
+		where user_id = $1
+		and used_at is null
+		order by created_at desc
+		limit 1
+	`, userID).Scan(
+		&resetCode.ID,
+		&resetCode.UserID,
+		&resetCode.CodeHash,
+		&resetCode.ExpiresAt,
+		&resetCode.Attempts,
+		&resetCode.CreatedAt,
+	)
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.PasswordResetCode{}, repository.ErrPasswordResetCodeNotFound
+	}
+	if err != nil {
+		return domain.PasswordResetCode{}, err
+	}
+
+	return resetCode, nil
+}
+
+func (r *AuthRepository) IncrementPasswordResetCodeAttempts(ctx context.Context, resetCodeID string) error {
+	result, err := r.db.ExecContext(ctx, `
+		update password_reset_codes
+		set attempts = attempts + 1
+		where id = $1
+		and used_at is null
+		and expires_at > now()
+		and attempts < 5
+	`, resetCodeID)
+	if err != nil {
+		return err
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if rowsAffected == 0 {
+		return repository.ErrPasswordResetCodeNotFound
+	}
+	return nil
+}
+
+func (r *AuthRepository) CompletePasswordReset(ctx context.Context, userID string, resetCodeID string, passwordHash string, now time.Time) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	result, err := tx.ExecContext(ctx, `
+		update password_reset_codes
+		set used_at = $3
+		where id = $1
+		and user_id = $2
+		and used_at is null
+		and expires_at > $3
+		and attempts < 5
+	`, resetCodeID, userID, now)
+	if err != nil {
+		return err
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if rowsAffected == 0 {
+		return repository.ErrPasswordResetCodeNotFound
+	}
+
+	_, err = tx.ExecContext(ctx, `
+		update auth_identities
+		set password_hash = $2
+		where user_id = $1
+		and provider = $3
+	`, userID, passwordHash, passwordProvider)
+	if err != nil {
+		return err
+	}
+
+	_, err = tx.ExecContext(ctx, `
+		update users
+		set updated_at = $2
+		where id = $1
+	`, userID, now)
+	if err != nil {
+		return err
+	}
+
+	_, err = tx.ExecContext(ctx, `
+		delete from sessions
+		where user_id = $1
+	`, userID)
+	if err != nil {
+		return err
+	}
+
+	return tx.Commit()
+}
