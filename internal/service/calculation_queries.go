@@ -7,10 +7,10 @@ import (
 	"lab.qoollo.com/practice/2026/wagecalc/wagecalc-backend/internal/repository"
 )
 
-func (s *CalculationService) GetCalculation(ctx context.Context, id string) (domain.Calculation, error) {
-	return s.repo.GetByID(ctx, id)
+func (s *CalculationService) GetCalculation(ctx context.Context, userID, id string) (domain.Calculation, error) {
+	return s.repo.GetByID(ctx, userID, id)
 }
 
-func (s *CalculationService) ListCalculations(ctx context.Context, filter repository.CalculationListFilter) ([]domain.CalculationSummary, error) {
-	return s.repo.List(ctx, filter)
+func (s *CalculationService) ListCalculations(ctx context.Context, userID string, filter repository.CalculationListFilter) ([]domain.CalculationSummary, error) {
+	return s.repo.List(ctx, userID, filter)
 }

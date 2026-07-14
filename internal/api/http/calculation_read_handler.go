@@ -11,9 +11,9 @@ import (
 )
 
 type CalculationReadService interface {
-	ListCalculations(ctx context.Context, filter repository.CalculationListFilter) ([]domain.CalculationSummary, error)
-	GetCalculation(ctx context.Context, id string) (domain.Calculation, error)
-	DeleteCalculation(ctx context.Context, id string) error
+	ListCalculations(ctx context.Context, userID string, filter repository.CalculationListFilter) ([]domain.CalculationSummary, error)
+	GetCalculation(ctx context.Context, userID, id string) (domain.Calculation, error)
+	DeleteCalculation(ctx context.Context, userID, id string) error
 }
 
 type CalculationReadHandler struct {
@@ -41,8 +41,12 @@ func (h *CalculationReadHandler) List(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-
-	summaries, err := h.service.ListCalculations(r.Context(), filter)
+	user, ok := AuthUserFromContext(r.Context())
+	if !ok {
+		writeError(w, unauthorizedError())
+		return
+	}
+	summaries, err := h.service.ListCalculations(r.Context(), user.ID, filter)
 	if err != nil {
 		writeError(w, err)
 		return
@@ -65,8 +69,12 @@ func (h *CalculationReadHandler) GetByID(w http.ResponseWriter, r *http.Request)
 	if !ok {
 		return
 	}
-
-	calculation, err := h.service.GetCalculation(r.Context(), id)
+	user, ok := AuthUserFromContext(r.Context())
+	if !ok {
+		writeError(w, unauthorizedError())
+		return
+	}
+	calculation, err := h.service.GetCalculation(r.Context(), user.ID, id)
 	if err != nil {
 		writeError(w, err)
 		return
@@ -90,7 +98,13 @@ func (h *CalculationReadHandler) Delete(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	if err := h.service.DeleteCalculation(r.Context(), id); err != nil {
+	user, ok := AuthUserFromContext(r.Context())
+	if !ok {
+		writeError(w, unauthorizedError())
+		return
+	}
+
+	if err := h.service.DeleteCalculation(r.Context(), user.ID, id); err != nil {
 		writeError(w, err)
 		return
 	}

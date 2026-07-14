@@ -12,7 +12,10 @@ type CalculationService interface {
 
 type RouterDeps struct {
 	CalculationService CalculationService
+	AuthService        AuthService
 	Logger             *slog.Logger
+	CookieSecure       bool
+	CORSAllowedOrigins []string
 }
 
 func NewRouter(deps RouterDeps) http.Handler {
@@ -20,11 +23,22 @@ func NewRouter(deps RouterDeps) http.Handler {
 
 	writeHandler := NewCalculationWriteHandler(deps.CalculationService)
 	readHandler := NewCalculationReadHandler(deps.CalculationService)
+	authHandler := NewAuthHandler(deps.AuthService, deps.CookieSecure)
 
 	mux.HandleFunc("/health", healthHandler)
-	mux.HandleFunc("/api/v1/calculations", calculationsHandler(writeHandler, readHandler))
-	mux.HandleFunc("/api/v1/calculations/{id}", calculationByIDHandler(readHandler))
+	mux.Handle("/api/v1/calculations", RequireAuth(
+		deps.AuthService,
+		http.HandlerFunc(calculationsHandler(writeHandler, readHandler)),
+	))
+	mux.Handle("/api/v1/calculations/{id}", RequireAuth(
+		deps.AuthService,
+		http.HandlerFunc(calculationByIDHandler(readHandler)),
+	))
 	mux.HandleFunc("/", notFoundHandler)
+	mux.HandleFunc("/api/v1/auth/register", authHandler.Register)
+	mux.HandleFunc("/api/v1/auth/login", authHandler.Login)
+	mux.HandleFunc("/api/v1/auth/logout", authHandler.Logout)
+	mux.HandleFunc("/api/v1/auth/me", authHandler.Me)
 
 	logger := deps.Logger
 	if logger == nil {
@@ -34,7 +48,7 @@ func NewRouter(deps RouterDeps) http.Handler {
 	handler = Recovery(logger, handler)
 	handler = RequestLogger(logger, handler)
 	handler = RequestID(handler)
-	handler = CORS(handler)
+	handler = CORS(deps.CORSAllowedOrigins, handler)
 
 	return handler
 }

@@ -27,7 +27,7 @@ func (r *CalculationRepository) Create(ctx context.Context, calculation domain.C
 		return err
 	}
 	defer tx.Rollback()
-	organizationID, err := getOrCreateOrganization(ctx, tx, calculation.Input.OrgName)
+	organizationID, err := getOrCreateOrganization(ctx, tx, calculation.CreatedByUserID, calculation.Input.OrgName, calculation.CreatedAt)
 	if err != nil {
 		return err
 	}
@@ -49,8 +49,8 @@ func (r *CalculationRepository) Create(ctx context.Context, calculation domain.C
 	return tx.Commit()
 }
 
-func (r *CalculationRepository) GetByID(ctx context.Context, id string) (domain.Calculation, error) {
-	base, err := getCalculationBase(ctx, r.db, id)
+func (r *CalculationRepository) GetByID(ctx context.Context, userID, id string) (domain.Calculation, error) {
+	base, err := getCalculationBase(ctx, r.db, userID, id)
 	if err != nil {
 		return domain.Calculation{}, err
 	}
@@ -89,7 +89,7 @@ func (r *CalculationRepository) GetByID(ctx context.Context, id string) (domain.
 	}, nil
 }
 
-func (r *CalculationRepository) List(ctx context.Context, filter repository.CalculationListFilter) ([]domain.CalculationSummary, error) {
+func (r *CalculationRepository) List(ctx context.Context, userID string, filter repository.CalculationListFilter) ([]domain.CalculationSummary, error) {
 	var orgName any
 	if filter.OrgName != nil {
 		orgName = *filter.OrgName
@@ -123,13 +123,15 @@ func (r *CalculationRepository) List(ctx context.Context, filter repository.Calc
 		c.created_at
 	from calculations c
 	join organizations o on o.id = c.organization_id
+	join organization_members om on om.organization_id = o.id
 	join result_snapshots rs on rs.calculation_id = c.id
-	where ($1::text is null or lower(o.name) = lower($1::text))
-	and ($2::integer is null or c.period_year = $2)
-	and ($3::integer is null or c.period_quarter = $3)
+	where om.user_id = $1 
+	and ($2::text is null or o.normalized_name = lower(regexp_replace(btrim($2::text), '\s+', ' ', 'g')))
+	and ($3::integer is null or c.period_year = $3)
+	and ($4::integer is null or c.period_quarter = $4)
 	order by c.created_at desc, c.id desc
-	limit nullif($4, 0) offset $5
-	`, orgName, year, quarter, limit, offset)
+	limit nullif($5, 0) offset $6
+	`, userID, orgName, year, quarter, limit, offset)
 	if err != nil {
 		return nil, err
 	}
@@ -176,8 +178,13 @@ func (r *CalculationRepository) List(ctx context.Context, filter repository.Calc
 	return summaries, nil
 }
 
-func (r *CalculationRepository) Delete(ctx context.Context, id string) error {
-	result, err := r.db.ExecContext(ctx, `delete from calculations where id = $1`, id)
+func (r *CalculationRepository) Delete(ctx context.Context, userID, id string) error {
+	result, err := r.db.ExecContext(ctx, `delete from calculations c 
+	using organization_members om
+	where c.id = $1
+	and om.organization_id = c.organization_id
+	and om.user_id = $2
+	`, id, userID)
 	if err != nil {
 		return err
 	}
