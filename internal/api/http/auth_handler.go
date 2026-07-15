@@ -178,11 +178,13 @@ func mapAuthError(err error) error {
 	return err
 }
 
-func (h *AuthHandler) RequestPasswordReset(
-	w http.ResponseWriter,
-	r *http.Request,
-) {
+func (h *AuthHandler) RequestPasswordReset(w http.ResponseWriter, r *http.Request) {
 	if !requireMethod(w, r, http.MethodPost) {
+		return
+	}
+
+	if h == nil || h.service == nil {
+		writeInternalError(w)
 		return
 	}
 
@@ -205,6 +207,11 @@ func (h *AuthHandler) RequestPasswordReset(
 
 func (h *AuthHandler) ConfirmPasswordReset(w http.ResponseWriter, r *http.Request) {
 	if !requireMethod(w, r, http.MethodPost) {
+		return
+	}
+
+	if h == nil || h.service == nil {
+		writeInternalError(w)
 		return
 	}
 

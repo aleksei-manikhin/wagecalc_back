@@ -141,6 +141,9 @@ func validatePassword(password string) error {
 	if len(password) < 8 {
 		return domain.NewDomainError(domain.ErrorInvalidPassword, "password", "password must contain at least 8 characters")
 	}
+	if len(password) > 72 {
+		return domain.NewDomainError(domain.ErrorInvalidPassword, "password", "password must contain no more than 72 bytes")
+	}
 	return nil
 }
 

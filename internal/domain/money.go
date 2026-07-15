@@ -6,6 +6,8 @@ import (
 	"strings"
 )
 
+const maxMoneyRubles = 1_000_000_000_000
+
 type Money struct {
 	cents int64
 }
@@ -90,6 +92,9 @@ func ParseMoney(value string) (Money, error) {
 		if err != nil {
 			return Money{}, NewDomainError(ErrorInvalidMoneyFormat, "money", "invalid cents value")
 		}
+	}
+	if rubles > maxMoneyRubles {
+		return Money{}, NewDomainError(ErrorInvalidMoneyFormat, "money", "money value is too large")
 	}
 	total := rubles*100 + cents
 	return Money{cents: total}, nil
