@@ -8,7 +8,7 @@ import (
 )
 
 type CalculationWriteService interface {
-	CreateCalculation(ctx context.Context, input domain.CalculationInput) (domain.Calculation, error)
+	CreateCalculation(ctx context.Context, userID string, input domain.CalculationInput) (domain.Calculation, error)
 }
 
 type CalculationWriteHandler struct {
@@ -43,7 +43,13 @@ func (h *CalculationWriteHandler) Create(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	calculation, err := h.service.CreateCalculation(r.Context(), input)
+	user, ok := AuthUserFromContext(r.Context())
+	if !ok {
+		writeError(w, unauthorizedError())
+		return
+	}
+
+	calculation, err := h.service.CreateCalculation(r.Context(), user.ID, input)
 	if err != nil {
 		writeError(w, err)
 		return

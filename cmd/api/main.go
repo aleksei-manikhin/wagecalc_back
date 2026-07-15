@@ -14,6 +14,7 @@ import (
 
 	httpapi "lab.qoollo.com/practice/2026/wagecalc/wagecalc-backend/internal/api/http"
 	"lab.qoollo.com/practice/2026/wagecalc/wagecalc-backend/internal/config"
+	"lab.qoollo.com/practice/2026/wagecalc/wagecalc-backend/internal/email"
 	"lab.qoollo.com/practice/2026/wagecalc/wagecalc-backend/internal/service"
 	"lab.qoollo.com/practice/2026/wagecalc/wagecalc-backend/internal/storage/postgres"
 )
@@ -63,10 +64,41 @@ func main() {
 	defer db.Close()
 	logger.Info("database connected")
 	calculationRepo := postgres.NewCalculationRepository(db)
+	authRepo := postgres.NewAuthRepository(db)
+	passwordResetSender, err := email.NewPasswordResetSender(
+		email.SMTPConfig{
+			Host:     cfg.SMTPHost,
+			Port:     cfg.SMTPPort,
+			Username: cfg.SMTPUsername,
+			Password: cfg.SMTPPassword,
+			From:     cfg.SMTPFrom,
+			Security: cfg.SMTPSecurity,
+			Timeout:  10 * time.Second,
+		},
+	)
+	if err != nil {
+		logger.Error("email sender init failed", "error", err)
+		os.Exit(1)
+	}
+
+	authService := service.NewAuthService(
+		authRepo,
+		passwordResetSender,
+		cfg.PasswordResetSecret,
+	)
+	deletedSessions, err := authService.CleanupExpiredSessions(context.Background())
+	if err != nil {
+		logger.Warn("expired sessions cleanup failed", "error", err)
+	} else {
+		logger.Info("expired sessions cleanup completed", "deleted_sessions", deletedSessions)
+	}
 	calculationService := service.NewCalculationService(calculationRepo, randomIDGenerator{})
 	router := httpapi.NewRouter(httpapi.RouterDeps{
 		CalculationService: calculationService,
+		AuthService:        authService,
 		Logger:             logger,
+		CookieSecure:       cfg.CookieSecure,
+		CORSAllowedOrigins: cfg.CORSAllowedOrigins,
 	})
 
 	logger.Info("server starting", "http_addr", cfg.HTTPAddr)

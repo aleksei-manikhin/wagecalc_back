@@ -9,6 +9,8 @@ import (
 	"lab.qoollo.com/practice/2026/wagecalc/wagecalc-backend/internal/domain"
 )
 
+const maxEmployeesPerCalculation = 10000
+
 type PeriodDTO struct {
 	Year    int `json:"year"`
 	Quarter int `json:"quarter"`
@@ -127,6 +129,9 @@ func calculationInputFromDTO(dto CalculationInputDTO) (domain.CalculationInput, 
 		return domain.CalculationInput{}, err
 	}
 
+	if len(dto.Employees) > maxEmployeesPerCalculation {
+		return domain.CalculationInput{}, newValidationError("employees", "employees count must be no more than 10000")
+	}
 	employees := make([]domain.EmployeePayroll, 0, len(dto.Employees))
 	for employeeIndex, employee := range dto.Employees {
 		domainEmployee, err := employeePayrollFromDTO(employee, employeeIndex)
@@ -135,7 +140,6 @@ func calculationInputFromDTO(dto CalculationInputDTO) (domain.CalculationInput, 
 		}
 		employees = append(employees, domainEmployee)
 	}
-
 	return domain.CalculationInput{
 		OrgName:   orgName,
 		Title:     title,
