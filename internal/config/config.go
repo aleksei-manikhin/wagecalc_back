@@ -12,6 +12,7 @@ const defaultHTTPAddr = ":8080"
 type Config struct {
 	HTTPAddr            string
 	DatabaseURL         string
+	DBEncryptionKey     string
 	CookieSecure        bool
 	CORSAllowedOrigins  []string
 	PasswordResetSecret string
@@ -34,6 +35,10 @@ func Load() (Config, error) {
 	if databaseURL == "" {
 		return Config{}, errors.New("DATABASE_URL is required")
 	}
+	dbEncryptionKey := strings.TrimSpace(os.Getenv("DB_ENCRYPTION_KEY"))
+	if len([]byte(dbEncryptionKey)) < 32 {
+		return Config{}, errors.New("DB_ENCRYPTION_KEY must contain at least 32 bytes")
+	}
 	cookieSecure := false
 	if value := strings.TrimSpace(os.Getenv("COOKIE_SECURE")); value != "" {
 		parsed, err := strconv.ParseBool(value)
@@ -53,6 +58,9 @@ func Load() (Config, error) {
 		return Config{}, errors.New(
 			"PASSWORD_RESET_SECRET must contain at least 32 characters",
 		)
+	}
+	if dbEncryptionKey == passwordResetSecret {
+		return Config{}, errors.New("DB_ENCRYPTION_KEY must differ from PASSWORD_RESET_SECRET")
 	}
 
 	smtpHost := strings.TrimSpace(os.Getenv("SMTP_HOST"))
@@ -96,6 +104,7 @@ func Load() (Config, error) {
 	return Config{
 		HTTPAddr:            httpAddr,
 		DatabaseURL:         databaseURL,
+		DBEncryptionKey:     dbEncryptionKey,
 		CookieSecure:        cookieSecure,
 		CORSAllowedOrigins:  corsAllowedOrigins,
 		PasswordResetSecret: passwordResetSecret,

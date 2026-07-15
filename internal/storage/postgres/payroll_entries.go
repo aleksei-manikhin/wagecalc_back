@@ -9,7 +9,7 @@ import (
 	"lab.qoollo.com/practice/2026/wagecalc/wagecalc-backend/internal/domain"
 )
 
-func insertPayrollEntries(ctx context.Context, tx *sql.Tx, calculationID string, employees []domain.EmployeePayroll) error {
+func insertPayrollEntries(ctx context.Context, tx *sql.Tx, calculationID string, employees []domain.EmployeePayroll, encryptionKey string) error {
 	for _, employee := range employees {
 		for monthIndex, month := range employee.Months {
 			_, err := tx.ExecContext(ctx, `
@@ -17,16 +17,21 @@ func insertPayrollEntries(ctx context.Context, tx *sql.Tx, calculationID string,
 					calculation_id,
 					employee_index,
 					month_index,
-					total_140_cents,
-					gph_160_cents
+					total_140_ciphertext,
+					gph_160_ciphertext
 				)
-				values ($1, $2, $3, $4, $5)
+				values (
+					$1, $2, $3,
+					pgp_sym_encrypt($4::text, $6, 'cipher-algo=aes256'),
+					pgp_sym_encrypt($5::text, $6, 'cipher-algo=aes256')
+				)
 			`,
 				calculationID,
 				employee.EmployeeIndex,
 				monthIndex+1,
 				month.Total140.GetCents(),
 				month.GPH160.GetCents(),
+				encryptionKey,
 			)
 			if err != nil {
 				return err
@@ -37,19 +42,19 @@ func insertPayrollEntries(ctx context.Context, tx *sql.Tx, calculationID string,
 	return nil
 }
 
-func getPayrollEntries(ctx context.Context, db *sql.DB, calculationID string) ([]domain.EmployeePayroll, error) {
+func getPayrollEntries(ctx context.Context, db *sql.DB, calculationID, encryptionKey string) ([]domain.EmployeePayroll, error) {
 	rows, err := db.QueryContext(ctx, `
 		select
 			employee_index,
 			month_index,
-			total_140_cents,
-			gph_160_cents
+			pgp_sym_decrypt(total_140_ciphertext, $2)::bigint,
+			pgp_sym_decrypt(gph_160_ciphertext, $2)::bigint
 		from payroll_entries
 		where calculation_id = $1
 		order by employee_index, month_index
-	`, calculationID)
+	`, calculationID, encryptionKey)
 	if err != nil {
-		return nil, err
+		return nil, errDecryptCalculationData
 	}
 	defer rows.Close()
 
@@ -67,7 +72,7 @@ func getPayrollEntries(ctx context.Context, db *sql.DB, calculationID string) ([
 			&total140Cents,
 			&gph160Cents,
 		); err != nil {
-			return nil, err
+			return nil, errDecryptCalculationData
 		}
 		if monthIndex < 1 || monthIndex > domain.CountMonth {
 			return nil, fmt.Errorf(
@@ -87,7 +92,7 @@ func getPayrollEntries(ctx context.Context, db *sql.DB, calculationID string) ([
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil, errDecryptCalculationData
 	}
 	sort.Ints(employeeIndexes)
 	employees := make([]domain.EmployeePayroll, 0, len(employeeIndexes))

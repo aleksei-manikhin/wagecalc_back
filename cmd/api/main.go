@@ -63,7 +63,7 @@ func main() {
 	}
 	defer db.Close()
 	logger.Info("database connected")
-	calculationRepo := postgres.NewCalculationRepository(db)
+	calculationRepo := postgres.NewCalculationRepository(db, cfg.DBEncryptionKey)
 	authRepo := postgres.NewAuthRepository(db)
 	passwordResetSender, err := email.NewPasswordResetSender(
 		email.SMTPConfig{

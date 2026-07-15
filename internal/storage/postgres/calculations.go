@@ -11,12 +11,13 @@ import (
 )
 
 type calculationBase struct {
-	ID            string
-	OrgName       string
-	Title         string
-	PeriodYear    int
-	PeriodQuarter int
-	CreatedAt     time.Time
+	ID              string
+	OrgName         string
+	Title           string
+	PeriodYear      int
+	PeriodQuarter   int
+	CreatedByUserID string
+	CreatedAt       time.Time
 }
 
 func insertCalculation(ctx context.Context, tx *sql.Tx, calculation domain.Calculation, organizationID string) error {
@@ -53,6 +54,7 @@ func getCalculationBase(ctx context.Context, db *sql.DB, userID, id string) (cal
 			c.title,
 			c.period_year,
 			c.period_quarter,
+			c.created_by_user_id,
 			c.created_at
 		from calculations c
 		join organizations o on o.id = c.organization_id
@@ -65,6 +67,7 @@ func getCalculationBase(ctx context.Context, db *sql.DB, userID, id string) (cal
 		&base.Title,
 		&base.PeriodYear,
 		&base.PeriodQuarter,
+		&base.CreatedByUserID,
 		&base.CreatedAt,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
