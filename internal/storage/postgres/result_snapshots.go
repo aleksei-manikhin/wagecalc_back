@@ -8,7 +8,7 @@ import (
 	"lab.qoollo.com/practice/2026/wagecalc/wagecalc-backend/internal/domain"
 )
 
-func insertResultSnapshot(ctx context.Context, tx *sql.Tx, calculation domain.Calculation) error {
+func insertResultSnapshot(ctx context.Context, tx *sql.Tx, calculation domain.Calculation, encryptionKey string) error {
 	result := calculation.Result
 	warningsJSON, err := warningsToJSON(result.Warnings)
 	if err != nil {
@@ -20,20 +20,33 @@ func insertResultSnapshot(ctx context.Context, tx *sql.Tx, calculation domain.Ca
 			threshold_period_year,
 			threshold_period_quarter,
 			months_with_payments,
-			monthly_average_sum_cents,
-			quarter_average_cents,
-			threshold_used_cents,
+			monthly_average_sum_ciphertext,
+			quarter_average_ciphertext,
+			threshold_used_ciphertext,
 			threshold_source,
-			delta_cents,
-			delta_percent,
-			verdict,
-			recommendation_type,
-			estimated_quarter_fund_change_cents,
-			warnings,
+			delta_ciphertext,
+			delta_percent_ciphertext,
+			verdict_ciphertext,
+			recommendation_type_ciphertext,
+			estimated_fund_change_ciphertext,
+			warnings_ciphertext,
 			engine_version,
 			checked_at
 		)
-		values($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+		values(
+			$1, $2, $3, $4,
+			pgp_sym_encrypt($5::text, $17, 'cipher-algo=aes256'),
+			pgp_sym_encrypt($6::text, $17, 'cipher-algo=aes256'),
+			case when $7::bigint is null then null else pgp_sym_encrypt($7::text, $17, 'cipher-algo=aes256') end,
+			$8,
+			case when $9::bigint is null then null else pgp_sym_encrypt($9::text, $17, 'cipher-algo=aes256') end,
+			case when $10::text is null then null else pgp_sym_encrypt($10::text, $17, 'cipher-algo=aes256') end,
+			pgp_sym_encrypt($11::text, $17, 'cipher-algo=aes256'),
+			pgp_sym_encrypt($12::text, $17, 'cipher-algo=aes256'),
+			pgp_sym_encrypt($13::text, $17, 'cipher-algo=aes256'),
+			pgp_sym_encrypt($14::text, $17, 'cipher-algo=aes256'),
+			$15, $16
+		)
 	`,
 		calculation.ID,
 		result.ThresholdPeriod.Year,
@@ -48,34 +61,35 @@ func insertResultSnapshot(ctx context.Context, tx *sql.Tx, calculation domain.Ca
 		string(result.Comparison.Verdict),
 		string(result.Recommendation.Type),
 		result.Recommendation.EstimatedQuarterFundChange.GetCents(),
-		warningsJSON,
+		string(warningsJSON),
 		calculation.EngineVersion,
 		result.CheckedAt,
+		encryptionKey,
 	)
 	return err
 }
 
-func getResultSnapshot(ctx context.Context, db *sql.DB, calculationID string) (domain.CalculationResult, string, error) {
+func getResultSnapshot(ctx context.Context, db *sql.DB, calculationID, encryptionKey string) (domain.CalculationResult, string, error) {
 	row := db.QueryRowContext(ctx, `
 		select
 			threshold_period_year,
 			threshold_period_quarter,
 			months_with_payments,
-			monthly_average_sum_cents,
-			quarter_average_cents,
-			threshold_used_cents,
+			pgp_sym_decrypt(monthly_average_sum_ciphertext, $2)::bigint,
+			pgp_sym_decrypt(quarter_average_ciphertext, $2)::bigint,
+			pgp_sym_decrypt(threshold_used_ciphertext, $2)::bigint,
 			threshold_source,
-			delta_cents,
-			delta_percent,
-			verdict,
-			recommendation_type,
-			estimated_quarter_fund_change_cents,
-			warnings,
+			pgp_sym_decrypt(delta_ciphertext, $2)::bigint,
+			pgp_sym_decrypt(delta_percent_ciphertext, $2)::numeric,
+			pgp_sym_decrypt(verdict_ciphertext, $2),
+			pgp_sym_decrypt(recommendation_type_ciphertext, $2),
+			pgp_sym_decrypt(estimated_fund_change_ciphertext, $2)::bigint,
+			pgp_sym_decrypt(warnings_ciphertext, $2)::jsonb,
 			engine_version,
 			checked_at
 		from result_snapshots
 		where calculation_id = $1
-	`, calculationID)
+	`, calculationID, encryptionKey)
 	var thresholdPeriodYear int
 	var thresholdPeriodQuarter int
 	var monthsWithPayments int
@@ -108,11 +122,11 @@ func getResultSnapshot(ctx context.Context, db *sql.DB, calculationID string) (d
 		&engineVersion,
 		&checkedAt,
 	); err != nil {
-		return domain.CalculationResult{}, "", err
+		return domain.CalculationResult{}, "", errDecryptCalculationData
 	}
 	warnings, err := warningsFromJSON(warningsJSON)
 	if err != nil {
-		return domain.CalculationResult{}, "", err
+		return domain.CalculationResult{}, "", errDecryptCalculationData
 	}
 	salaryChange := domain.NewMoney(0)
 	deltaMoney := nullInt64ToMoneyPtr(delta)

@@ -3,6 +3,9 @@ package postgres
 import (
 	"context"
 	"database/sql"
+	"errors"
+	"math"
+	"strconv"
 	"time"
 
 	"lab.qoollo.com/practice/2026/wagecalc/wagecalc-backend/internal/domain"
@@ -10,18 +13,26 @@ import (
 )
 
 type CalculationRepository struct {
-	db *sql.DB
+	db            *sql.DB
+	encryptionKey string
 }
+
+var errDecryptCalculationData = errors.New("decrypt calculation data failed")
+var errInvalidEncryptedData = errors.New("encrypted calculation data is invalid")
 
 var _ repository.CalculationRepository = (*CalculationRepository)(nil)
 
-func NewCalculationRepository(db *sql.DB) *CalculationRepository {
+func NewCalculationRepository(db *sql.DB, encryptionKey string) *CalculationRepository {
 	return &CalculationRepository{
-		db: db,
+		db:            db,
+		encryptionKey: encryptionKey,
 	}
 }
 
 func (r *CalculationRepository) Create(ctx context.Context, calculation domain.Calculation) error {
+	if err := validateEncryptedCalculation(calculation); err != nil {
+		return err
+	}
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -37,13 +48,13 @@ func (r *CalculationRepository) Create(ctx context.Context, calculation domain.C
 	if err := insertThreshold(ctx, tx, calculation.ID, calculation.Input.Threshold); err != nil {
 		return err
 	}
-	if err := insertPayrollEntries(ctx, tx, calculation.ID, calculation.Input.Employees); err != nil {
+	if err := insertPayrollEntries(ctx, tx, calculation.ID, calculation.Input.Employees, r.encryptionKey); err != nil {
 		return err
 	}
-	if err := insertMonthlyResults(ctx, tx, calculation.ID, calculation.Result.MonthlyResults); err != nil {
+	if err := insertMonthlyResults(ctx, tx, calculation.ID, calculation.Result.MonthlyResults, r.encryptionKey); err != nil {
 		return err
 	}
-	if err := insertResultSnapshot(ctx, tx, calculation); err != nil {
+	if err := insertResultSnapshot(ctx, tx, calculation, r.encryptionKey); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -58,15 +69,15 @@ func (r *CalculationRepository) GetByID(ctx context.Context, userID, id string) 
 	if err != nil {
 		return domain.Calculation{}, err
 	}
-	employees, err := getPayrollEntries(ctx, r.db, id)
+	employees, err := getPayrollEntries(ctx, r.db, id, r.encryptionKey)
 	if err != nil {
 		return domain.Calculation{}, err
 	}
-	monthlyResults, err := getMonthlyResults(ctx, r.db, id)
+	monthlyResults, err := getMonthlyResults(ctx, r.db, id, r.encryptionKey)
 	if err != nil {
 		return domain.Calculation{}, err
 	}
-	result, engineVersion, err := getResultSnapshot(ctx, r.db, id)
+	result, engineVersion, err := getResultSnapshot(ctx, r.db, id, r.encryptionKey)
 	if err != nil {
 		return domain.Calculation{}, err
 	}
@@ -83,9 +94,10 @@ func (r *CalculationRepository) GetByID(ctx context.Context, userID, id string) 
 			Threshold: threshold,
 			Employees: employees,
 		},
-		Result:        result,
-		EngineVersion: engineVersion,
-		CreatedAt:     base.CreatedAt,
+		Result:          result,
+		EngineVersion:   engineVersion,
+		CreatedByUserID: base.CreatedByUserID,
+		CreatedAt:       base.CreatedAt,
 	}, nil
 }
 
@@ -111,6 +123,7 @@ func (r *CalculationRepository) List(ctx context.Context, userID string, filter 
 		offset = 0
 	}
 	rows, err := r.db.QueryContext(ctx, `
+	with page as materialized (
 	select
 		c.id,
 		o.name,
@@ -118,8 +131,8 @@ func (r *CalculationRepository) List(ctx context.Context, userID string, filter 
 		c.period_year,
 		c.period_quarter,
 		rs.checked_at,
-		rs.quarter_average_cents,
-		rs.verdict,
+		rs.quarter_average_ciphertext,
+		rs.verdict_ciphertext,
 		c.created_at
 	from calculations c
 	join organizations o on o.id = c.organization_id
@@ -131,9 +144,17 @@ func (r *CalculationRepository) List(ctx context.Context, userID string, filter 
 	and ($4::integer is null or c.period_quarter = $4)
 	order by c.created_at desc, c.id desc
 	limit nullif($5, 0) offset $6
-	`, userID, orgName, year, quarter, limit, offset)
+	)
+	select
+		id, name, title, period_year, period_quarter, checked_at,
+		pgp_sym_decrypt(quarter_average_ciphertext, $7)::bigint,
+		pgp_sym_decrypt(verdict_ciphertext, $7),
+		created_at
+	from page
+	order by created_at desc, id desc
+	`, userID, orgName, year, quarter, limit, offset, r.encryptionKey)
 	if err != nil {
-		return nil, err
+		return nil, errDecryptCalculationData
 	}
 	defer rows.Close()
 	summaries := make([]domain.CalculationSummary, 0)
@@ -158,7 +179,7 @@ func (r *CalculationRepository) List(ctx context.Context, userID string, filter 
 			&verdict,
 			&createdAt,
 		); err != nil {
-			return nil, err
+			return nil, errDecryptCalculationData
 		}
 		summary := domain.CalculationSummary{
 			ID:             id,
@@ -173,9 +194,62 @@ func (r *CalculationRepository) List(ctx context.Context, userID string, filter 
 		summaries = append(summaries, summary)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil, errDecryptCalculationData
 	}
 	return summaries, nil
+}
+
+func validateEncryptedCalculation(calculation domain.Calculation) error {
+	result := calculation.Result
+	if !allNonNegative(
+		result.Quarter.MonthlyAverageSum.GetCents(),
+		result.Quarter.Average.GetCents(),
+		result.Recommendation.EstimatedQuarterFundChange.GetCents(),
+	) {
+		return errInvalidEncryptedData
+	}
+	for _, employee := range calculation.Input.Employees {
+		for _, month := range employee.Months {
+			if !allNonNegative(month.Total140.GetCents(), month.GPH160.GetCents()) {
+				return errInvalidEncryptedData
+			}
+		}
+	}
+	for _, month := range result.MonthlyResults {
+		if month.Headcount < 0 || !allNonNegative(month.LaborPaymentSum.GetCents(), month.Average.GetCents()) {
+			return errInvalidEncryptedData
+		}
+	}
+	if result.Threshold.Value != nil && !result.Threshold.Value.IsPositive() {
+		return errInvalidEncryptedData
+	}
+	if percent := result.Comparison.DeltaPercent; percent != nil {
+		value, err := strconv.ParseFloat(*percent, 64)
+		if err != nil || math.IsInf(value, 0) || math.IsNaN(value) {
+			return errInvalidEncryptedData
+		}
+	}
+	if !validVerdict(result.Comparison.Verdict) || !validRecommendationType(result.Recommendation.Type) {
+		return errInvalidEncryptedData
+	}
+	return nil
+}
+
+func allNonNegative(values ...int64) bool {
+	for _, value := range values {
+		if value < 0 {
+			return false
+		}
+	}
+	return true
+}
+
+func validVerdict(verdict domain.Verdict) bool {
+	return verdict == domain.VerdictPass || verdict == domain.VerdictFail || verdict == domain.VerdictNoThreshold
+}
+
+func validRecommendationType(recommendation domain.RecommendationType) bool {
+	return recommendation == domain.RecommendationCanDecrease || recommendation == domain.RecommendationNeedIncrease || recommendation == domain.RecommendationNoThreshold
 }
 
 func (r *CalculationRepository) Delete(ctx context.Context, userID, id string) error {
