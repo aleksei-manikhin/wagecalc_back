@@ -186,6 +186,7 @@ func thresholdFromDTO(dto ThresholdDTO) (domain.Threshold, error) {
 		ValueRF:     valueRF,
 		ValueRegion: valueRegion,
 		RegionCode:  regionCode,
+		Source:      domain.ThresholdInputSourceManual,
 	}, nil
 }
 

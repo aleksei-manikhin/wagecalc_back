@@ -1,0 +1,1 @@
+DROP TABLE IF EXISTS rosstat_salary_values;

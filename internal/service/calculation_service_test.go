@@ -74,7 +74,7 @@ func (r *fakeCalculationRepository) Delete(ctx context.Context, userID string, i
 func TestCalculationService_CreateCalculation(t *testing.T) {
 	fixedTime := time.Date(2026, 7, 6, 12, 0, 0, 0, time.UTC)
 	repo := &fakeCalculationRepository{}
-	service := NewCalculationService(repo, fakeIDGenerator{id: "calculation-id"})
+	service := NewCalculationService(repo, nil, fakeIDGenerator{id: "calculation-id"})
 	service.now = func() time.Time {
 		return fixedTime
 	}
@@ -127,7 +127,7 @@ func TestCalculationService_GetCalculation(t *testing.T) {
 	repo := &fakeCalculationRepository{
 		getByIDResult: expected,
 	}
-	service := NewCalculationService(repo, fakeIDGenerator{id: "unused-id"})
+	service := NewCalculationService(repo, nil, fakeIDGenerator{id: "unused-id"})
 	calculation, err := service.GetCalculation(context.Background(), "user-id", "calculation-id")
 	if err != nil {
 		t.Fatalf("GetCalculation() error = %v", err)
@@ -161,7 +161,7 @@ func TestCalculationService_ListCalculations(t *testing.T) {
 	repo := &fakeCalculationRepository{
 		listResult: expected,
 	}
-	service := NewCalculationService(repo, fakeIDGenerator{id: "unused-id"})
+	service := NewCalculationService(repo, nil, fakeIDGenerator{id: "unused-id"})
 	items, err := service.ListCalculations(context.Background(), "user-id", filter)
 	if err != nil {
 		t.Fatalf("ListCalculations() error = %v", err)
@@ -185,7 +185,7 @@ func TestCalculationService_ListCalculations(t *testing.T) {
 
 func TestCalculationService_DeleteCalculation(t *testing.T) {
 	repo := &fakeCalculationRepository{}
-	service := NewCalculationService(repo, fakeIDGenerator{id: "unused-id"})
+	service := NewCalculationService(repo, nil, fakeIDGenerator{id: "unused-id"})
 	err := service.DeleteCalculation(context.Background(), "user-id", "calculation-id")
 	if err != nil {
 		t.Fatalf("DeleteCalculation() error = %v", err)

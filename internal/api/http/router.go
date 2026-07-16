@@ -13,6 +13,7 @@ type CalculationService interface {
 type RouterDeps struct {
 	CalculationService CalculationService
 	AuthService        AuthService
+	RosstatSalary      RosstatSalaryService
 	Logger             *slog.Logger
 	CookieSecure       bool
 	CORSAllowedOrigins []string
@@ -24,7 +25,7 @@ func NewRouter(deps RouterDeps) http.Handler {
 	writeHandler := NewCalculationWriteHandler(deps.CalculationService)
 	readHandler := NewCalculationReadHandler(deps.CalculationService)
 	authHandler := NewAuthHandler(deps.AuthService, deps.CookieSecure)
-
+	rosstatSalaryHandler := NewRosstatSalaryHandler(deps.RosstatSalary)
 	mux.HandleFunc("/health", healthHandler)
 	mux.Handle("/api/v1/calculations", RequireAuth(
 		deps.AuthService,
@@ -41,6 +42,7 @@ func NewRouter(deps RouterDeps) http.Handler {
 	mux.HandleFunc("/api/v1/auth/me", authHandler.Me)
 	mux.HandleFunc("/api/v1/auth/password-reset/request", authHandler.RequestPasswordReset)
 	mux.HandleFunc("/api/v1/auth/password-reset/confirm", authHandler.ConfirmPasswordReset)
+	mux.Handle("/api/v1/rosstat/salary/threshold", RequireAuth(deps.AuthService, http.HandlerFunc(rosstatSalaryHandler.GetThreshold)))
 	logger := deps.Logger
 	if logger == nil {
 		logger = slog.Default()

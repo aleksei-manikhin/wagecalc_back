@@ -89,6 +89,9 @@ func mapError(err error) *apiError {
 	if errors.Is(err, repository.ErrCalculationNotFound) {
 		return newAPIError(http.StatusNotFound, codeNotFound, "calculation not found", "", err)
 	}
+	if errors.Is(err, repository.ErrRosstatSalaryNotFound) {
+		return newAPIError(http.StatusNotFound, codeNotFound, "rosstat salary value not found", "", err)
+	}
 
 	return newAPIError(http.StatusInternalServerError, codeInternalError, "internal server error", "", err)
 }

@@ -2,9 +2,11 @@ package config
 
 import (
 	"errors"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
+	"time"
 )
 
 const defaultHTTPAddr = ":8080"
@@ -22,10 +24,26 @@ type Config struct {
 	SMTPPassword        string
 	SMTPFrom            string
 	SMTPSecurity        string
+	RosstatSalaryURL    string
+	RosstatSyncEvery    time.Duration
 }
 
 func Load() (Config, error) {
-
+	rosstatSalaryURL := strings.TrimSpace(os.Getenv("ROSSTAT_SALARY_URL"))
+	if rosstatSalaryURL != "" {
+		parsedURL, err := url.ParseRequestURI(rosstatSalaryURL)
+		if err != nil || (parsedURL.Scheme != "http" && parsedURL.Scheme != "https") {
+			return Config{}, errors.New("ROSSTAT_SALARY_URL must be a valid http or https URL")
+		}
+	}
+	rosstatSyncEvery := 24 * time.Hour
+	if value := strings.TrimSpace(os.Getenv("ROSSTAT_SYNC_EVERY")); value != "" {
+		parsed, err := time.ParseDuration(value)
+		if err != nil || parsed <= 0 {
+			return Config{}, errors.New("ROSSTAT_SYNC_EVERY must be a positive duration")
+		}
+		rosstatSyncEvery = parsed
+	}
 	httpAddr := strings.TrimSpace(os.Getenv("HTTP_ADDR"))
 	if httpAddr == "" {
 		httpAddr = defaultHTTPAddr
@@ -114,6 +132,8 @@ func Load() (Config, error) {
 		SMTPPassword:        smtpPassword,
 		SMTPFrom:            smtpFrom,
 		SMTPSecurity:        smtpSecurity,
+		RosstatSalaryURL:    rosstatSalaryURL,
+		RosstatSyncEvery:    rosstatSyncEvery,
 	}, nil
 }
 

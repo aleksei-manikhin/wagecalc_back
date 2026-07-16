@@ -8,10 +8,18 @@ const (
 	ThresholdSourceRegion ThresholdSource = "REGION"
 )
 
+type ThresholdInputSource string
+
+const (
+	ThresholdInputSourceManual  ThresholdInputSource = "MANUAL"
+	ThresholdInputSourceRosstat ThresholdInputSource = "ROSSTAT"
+)
+
 type Threshold struct {
 	ValueRF     *Money
 	ValueRegion *Money
 	RegionCode  *string
+	Source      ThresholdInputSource
 }
 
 type ResolvedThreshold struct {

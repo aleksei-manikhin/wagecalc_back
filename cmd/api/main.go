@@ -15,6 +15,7 @@ import (
 	httpapi "lab.qoollo.com/practice/2026/wagecalc/wagecalc-backend/internal/api/http"
 	"lab.qoollo.com/practice/2026/wagecalc/wagecalc-backend/internal/config"
 	"lab.qoollo.com/practice/2026/wagecalc/wagecalc-backend/internal/email"
+	"lab.qoollo.com/practice/2026/wagecalc/wagecalc-backend/internal/rosstat"
 	"lab.qoollo.com/practice/2026/wagecalc/wagecalc-backend/internal/service"
 	"lab.qoollo.com/practice/2026/wagecalc/wagecalc-backend/internal/storage/postgres"
 )
@@ -65,6 +66,15 @@ func main() {
 	logger.Info("database connected")
 	calculationRepo := postgres.NewCalculationRepository(db, cfg.DBEncryptionKey)
 	authRepo := postgres.NewAuthRepository(db)
+	rosstatSalaryRepo := postgres.NewRosstatSalaryRepository(db)
+	if cfg.RosstatSalaryURL != "" {
+		rosstatImporter := rosstat.NewImporter(
+			rosstatSalaryRepo,
+			cfg.RosstatSalaryURL,
+			logger,
+		)
+		go rosstatImporter.Start(context.Background(), cfg.RosstatSyncEvery)
+	}
 	passwordResetSender, err := email.NewPasswordResetSender(
 		email.SMTPConfig{
 			Host:     cfg.SMTPHost,
@@ -92,13 +102,14 @@ func main() {
 	} else {
 		logger.Info("expired sessions cleanup completed", "deleted_sessions", deletedSessions)
 	}
-	calculationService := service.NewCalculationService(calculationRepo, randomIDGenerator{})
+	calculationService := service.NewCalculationService(calculationRepo, rosstatSalaryRepo, randomIDGenerator{})
 	router := httpapi.NewRouter(httpapi.RouterDeps{
 		CalculationService: calculationService,
 		AuthService:        authService,
 		Logger:             logger,
 		CookieSecure:       cfg.CookieSecure,
 		CORSAllowedOrigins: cfg.CORSAllowedOrigins,
+		RosstatSalary:      rosstatSalaryRepo,
 	})
 
 	logger.Info("server starting", "http_addr", cfg.HTTPAddr)

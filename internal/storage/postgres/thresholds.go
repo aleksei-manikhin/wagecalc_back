@@ -10,6 +10,10 @@ import (
 const thresholdSourceManual = "MANUAL"
 
 func insertThreshold(ctx context.Context, tx *sql.Tx, calculationID string, threshold domain.Threshold) error {
+	source := thresholdSourceManual
+	if threshold.Source != "" {
+		source = string(threshold.Source)
+	}
 	_, err := tx.ExecContext(ctx, `
 		insert into thresholds (
 			calculation_id,
@@ -24,7 +28,7 @@ func insertThreshold(ctx context.Context, tx *sql.Tx, calculationID string, thre
 		moneyPtrToNullInt64(threshold.ValueRF),
 		moneyPtrToNullInt64(threshold.ValueRegion),
 		stringPtrToNullString(threshold.RegionCode),
-		thresholdSourceManual,
+		source,
 	)
 	return err
 }
@@ -33,17 +37,20 @@ func getThreshold(ctx context.Context, db *sql.DB, calculationID string) (domain
 	var valueRF sql.NullInt64
 	var valueRegion sql.NullInt64
 	var regionCode sql.NullString
+	var source string
 	err := db.QueryRowContext(ctx, `
 		select
 			value_rf_cents,
 			value_region_cents,
-			region_code
+			region_code,
+			source
 		from thresholds
 		where calculation_id = $1
 	`, calculationID).Scan(
 		&valueRF,
 		&valueRegion,
 		&regionCode,
+		&source,
 	)
 	if err != nil {
 		return domain.Threshold{}, err
@@ -52,5 +59,6 @@ func getThreshold(ctx context.Context, db *sql.DB, calculationID string) (domain
 		ValueRF:     nullInt64ToMoneyPtr(valueRF),
 		ValueRegion: nullInt64ToMoneyPtr(valueRegion),
 		RegionCode:  nullStringToStringPtr(regionCode),
+		Source:      domain.ThresholdInputSource(source),
 	}, nil
 }
