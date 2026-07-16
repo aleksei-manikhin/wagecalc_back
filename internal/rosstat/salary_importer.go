@@ -28,15 +28,19 @@ type Importer struct {
 	client    *http.Client
 	logger    *slog.Logger
 	now       func() time.Time
+	pageURL   string
+	title     string
 }
 
-func NewImporter(repo Repository, sourceURL string, logger *slog.Logger) *Importer {
+func NewImporter(repo Repository, sourceURL string, pageURL string, title string, logger *slog.Logger) *Importer {
 	if logger == nil {
 		logger = slog.Default()
 	}
 	return &Importer{
 		repo:      repo,
 		sourceURL: strings.TrimSpace(sourceURL),
+		pageURL:   strings.TrimSpace(pageURL),
+		title:     strings.TrimSpace(title),
 		client: &http.Client{
 			Timeout: 30 * time.Second,
 		},
@@ -69,10 +73,12 @@ func (i *Importer) refreshAndLog(ctx context.Context) {
 }
 
 func (i *Importer) Refresh(ctx context.Context) error {
-	if i.repo == nil || i.sourceURL == "" {
-		return nil
+	sourceURL, err := i.resolveSourceURL(ctx)
+	if err != nil {
+		return err
 	}
-	data, err := i.download(ctx)
+
+	data, err := i.download(ctx, sourceURL)
 	if err != nil {
 		return err
 	}
@@ -80,7 +86,7 @@ func (i *Importer) Refresh(ctx context.Context) error {
 	sum := sha256.Sum256(data)
 	fileHash := hex.EncodeToString(sum[:])
 
-	latestHash, found, err := i.repo.LatestFileHash(ctx, i.sourceURL)
+	latestHash, found, err := i.repo.LatestFileHash(ctx, sourceURL)
 	if err != nil {
 		return err
 	}
@@ -88,7 +94,7 @@ func (i *Importer) Refresh(ctx context.Context) error {
 		i.logger.Info("rosstat salary file has not changed")
 		return nil
 	}
-	values, err := parseSalaryXLSX(data, i.sourceURL, fileHash, i.now())
+	values, err := parseSalaryXLSX(data, sourceURL, fileHash, i.now())
 	if err != nil {
 		return err
 	}
@@ -102,8 +108,8 @@ func (i *Importer) Refresh(ctx context.Context) error {
 	return nil
 }
 
-func (i *Importer) download(ctx context.Context) ([]byte, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, i.sourceURL, nil)
+func (i *Importer) download(ctx context.Context, sourceURL string) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, sourceURL, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -128,4 +134,34 @@ func (i *Importer) download(ctx context.Context) ([]byte, error) {
 	}
 
 	return data, nil
+}
+
+func (i *Importer) resolveSourceURL(ctx context.Context) (string, error) {
+	if i.pageURL == "" || i.title == "" {
+		if i.sourceURL == "" {
+			return "", errors.New("rosstat salary source url is empty")
+		}
+		return i.sourceURL, nil
+	}
+
+	pageHTML, err := i.download(ctx, i.pageURL)
+	if err != nil {
+		if i.sourceURL != "" {
+			i.logger.Warn("rosstat salary page download failed, fallback to direct file url", "error", err)
+			return i.sourceURL, nil
+		}
+		return "", err
+	}
+
+	fileURL, info, err := findSalaryFileInPage(pageHTML, i.pageURL, i.title)
+	if err != nil {
+		if i.sourceURL != "" {
+			i.logger.Warn("rosstat salary file link not found, fallback to direct file url", "error", err)
+			return i.sourceURL, nil
+		}
+		return "", err
+	}
+
+	i.logger.Info("rosstat salary file link resolved", "url", fileURL, "info", info)
+	return fileURL, nil
 }

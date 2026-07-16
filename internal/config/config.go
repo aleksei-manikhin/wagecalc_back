@@ -12,30 +12,34 @@ import (
 const defaultHTTPAddr = ":8080"
 
 type Config struct {
-	HTTPAddr            string
-	DatabaseURL         string
-	DBEncryptionKey     string
-	CookieSecure        bool
-	CORSAllowedOrigins  []string
-	PasswordResetSecret string
-	SMTPHost            string
-	SMTPPort            int
-	SMTPUsername        string
-	SMTPPassword        string
-	SMTPFrom            string
-	SMTPSecurity        string
-	RosstatSalaryURL    string
-	RosstatSyncEvery    time.Duration
+	HTTPAddr             string
+	DatabaseURL          string
+	DBEncryptionKey      string
+	CookieSecure         bool
+	CORSAllowedOrigins   []string
+	PasswordResetSecret  string
+	SMTPHost             string
+	SMTPPort             int
+	SMTPUsername         string
+	SMTPPassword         string
+	SMTPFrom             string
+	SMTPSecurity         string
+	RosstatSalaryURL     string
+	RosstatSyncEvery     time.Duration
+	RosstatSalaryPageURL string
+	RosstatSalaryTitle   string
 }
 
 func Load() (Config, error) {
 	rosstatSalaryURL := strings.TrimSpace(os.Getenv("ROSSTAT_SALARY_URL"))
-	if rosstatSalaryURL != "" {
-		parsedURL, err := url.ParseRequestURI(rosstatSalaryURL)
+	rosstatSalaryPageURL := strings.TrimSpace(os.Getenv("ROSSTAT_SALARY_PAGE_URL"))
+	if rosstatSalaryPageURL != "" {
+		parsedURL, err := url.ParseRequestURI(rosstatSalaryPageURL)
 		if err != nil || (parsedURL.Scheme != "http" && parsedURL.Scheme != "https") {
-			return Config{}, errors.New("ROSSTAT_SALARY_URL must be a valid http or https URL")
+			return Config{}, errors.New("ROSSTAT_SALARY_PAGE_URL must be a valid http or https URL")
 		}
 	}
+	rosstatSalaryTitle := strings.TrimSpace(os.Getenv("ROSSTAT_SALARY_TITLE"))
 	rosstatSyncEvery := 24 * time.Hour
 	if value := strings.TrimSpace(os.Getenv("ROSSTAT_SYNC_EVERY")); value != "" {
 		parsed, err := time.ParseDuration(value)
@@ -120,20 +124,22 @@ func Load() (Config, error) {
 		)
 	}
 	return Config{
-		HTTPAddr:            httpAddr,
-		DatabaseURL:         databaseURL,
-		DBEncryptionKey:     dbEncryptionKey,
-		CookieSecure:        cookieSecure,
-		CORSAllowedOrigins:  corsAllowedOrigins,
-		PasswordResetSecret: passwordResetSecret,
-		SMTPHost:            smtpHost,
-		SMTPPort:            smtpPort,
-		SMTPUsername:        smtpUsername,
-		SMTPPassword:        smtpPassword,
-		SMTPFrom:            smtpFrom,
-		SMTPSecurity:        smtpSecurity,
-		RosstatSalaryURL:    rosstatSalaryURL,
-		RosstatSyncEvery:    rosstatSyncEvery,
+		HTTPAddr:             httpAddr,
+		DatabaseURL:          databaseURL,
+		DBEncryptionKey:      dbEncryptionKey,
+		CookieSecure:         cookieSecure,
+		CORSAllowedOrigins:   corsAllowedOrigins,
+		PasswordResetSecret:  passwordResetSecret,
+		SMTPHost:             smtpHost,
+		SMTPPort:             smtpPort,
+		SMTPUsername:         smtpUsername,
+		SMTPPassword:         smtpPassword,
+		SMTPFrom:             smtpFrom,
+		SMTPSecurity:         smtpSecurity,
+		RosstatSalaryURL:     rosstatSalaryURL,
+		RosstatSyncEvery:     rosstatSyncEvery,
+		RosstatSalaryPageURL: rosstatSalaryPageURL,
+		RosstatSalaryTitle:   rosstatSalaryTitle,
 	}, nil
 }
 

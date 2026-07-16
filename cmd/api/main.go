@@ -67,10 +67,12 @@ func main() {
 	calculationRepo := postgres.NewCalculationRepository(db, cfg.DBEncryptionKey)
 	authRepo := postgres.NewAuthRepository(db)
 	rosstatSalaryRepo := postgres.NewRosstatSalaryRepository(db)
-	if cfg.RosstatSalaryURL != "" {
+	if cfg.RosstatSalaryURL != "" || cfg.RosstatSalaryPageURL != "" {
 		rosstatImporter := rosstat.NewImporter(
 			rosstatSalaryRepo,
 			cfg.RosstatSalaryURL,
+			cfg.RosstatSalaryPageURL,
+			cfg.RosstatSalaryTitle,
 			logger,
 		)
 		go rosstatImporter.Start(context.Background(), cfg.RosstatSyncEvery)

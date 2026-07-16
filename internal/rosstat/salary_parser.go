@@ -15,7 +15,7 @@ import (
 )
 
 var yearRegexp = regexp.MustCompile(`\b(19\d{2}|20\d{2})\b`)
-var moneyRegexp = regexp.MustCompile(`\d[\d\s\u00a0]*(?:[,.]\d+)?`)
+var moneyRegexp = regexp.MustCompile(`[0-9][0-9[:space:]\x{00A0}]*(?:[,.][0-9]+)?`)
 
 func parseSalaryXLSX(data []byte, sourceURL string, fileHash string, fetchedAt time.Time) ([]domain.RosstatSalaryValue, error) {
 	workbook, err := excelize.OpenReader(bytes.NewReader(data))
